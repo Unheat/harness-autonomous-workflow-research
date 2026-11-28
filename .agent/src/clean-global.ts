@@ -35,12 +35,15 @@ export interface UnmigratedHarnessMcp {
 
 /**
  * Discovers any unmigrated global MCP servers defined directly inside harness configs:
- * - ~/.zcode/cli/config.json (mcp.servers)
  * - ~/.claude/.mcp.json or ~/.claude/settings.json (mcpServers)
  * - ~/.cursor/mcp.json (mcpServers)
  * - ~/.codex/config.toml (mcp_servers)
  * - ~/.config/opencode/opencode.json (mcpServers)
  * - <agentDir>/mcp.json for every pi-like harness (stock ~/.pi/agent plus registered relocations)
+ *
+ * ~/.zcode/cli/config.json is deliberately absent: it is the manager's user-scope store, not a
+ * foreign harness projection. Servers declared there are the owner's declarations, so migrating
+ * them out would demote an active global MCP to catalog-only and stop it resolving in ZCode.
  */
 export async function discoverUnmigratedHarnessMcps(): Promise<UnmigratedHarnessMcp[]> {
   const home = os.homedir();
@@ -57,19 +60,7 @@ export async function discoverUnmigratedHarnessMcps(): Promise<UnmigratedHarness
     );
   };
 
-  // 1. ZCode: ~/.zcode/cli/config.json
-  if (fs.existsSync(GLOBAL_ZCODE_CONFIG)) {
-    try {
-      const raw = await fsp.readFile(GLOBAL_ZCODE_CONFIG, 'utf-8');
-      const zcfg = JSON.parse(raw);
-      const servers = filterExternal(zcfg?.mcp?.servers || {});
-      if (Object.keys(servers).length > 0) {
-        results.push({ harness: 'ZCode', filePath: GLOBAL_ZCODE_CONFIG, servers });
-      }
-    } catch {}
-  }
-
-  // 2. Claude: ~/.claude/.mcp.json
+  // 1. Claude: ~/.claude/.mcp.json
   const claudeMcp = path.join(home, '.claude', '.mcp.json');
   if (fs.existsSync(claudeMcp)) {
     try {
@@ -181,6 +172,9 @@ export function removeTomlTable(content: string, tablePath: string): { content: 
 /**
  * Migrates unmigrated harness MCP servers into the central catalog (~/.agents/catalog/mcps.json)
  * and cleans them up from the harness configs to eliminate duplicate declarations.
+ *
+ * The manager's user scope (~/.zcode/cli/config.json) is never a migration source: servers there
+ * are already owned by the manager, stay active globally, and must not be rewritten here.
  */
 export async function centralizeHarnessMcps(): Promise<string[]> {
   const actions: string[] = [];
@@ -203,29 +197,10 @@ export async function centralizeHarnessMcps(): Promise<string[]> {
       }
     }
 
-    // Clean up harness config
+    // Clean up harness config. User scope (~/.zcode/cli/config.json) is never cleaned: it is the
+    // manager's own store, so nothing discovered here can have come from it.
     try {
-      if (item.filePath === GLOBAL_ZCODE_CONFIG) {
-        const raw = await fsp.readFile(GLOBAL_ZCODE_CONFIG, 'utf-8');
-        const zcfg = JSON.parse(raw);
-        // ZCode stores sibling `mcp.*` settings beside `mcp.servers` and preserves them itself
-        // (`mcp: { ...previous, servers }`), so only the migrated names may be removed.
-        if (zcfg.mcp?.servers) {
-          let removed = 0;
-          for (const name of Object.keys(item.servers)) {
-            if (name in zcfg.mcp.servers) {
-              delete zcfg.mcp.servers[name];
-              removed++;
-            }
-          }
-          if (removed > 0) {
-            const mcpKeys = Object.keys(zcfg.mcp);
-            if (mcpKeys.length === 1 && mcpKeys[0] === 'servers') delete zcfg.mcp;
-            await fsp.writeFile(GLOBAL_ZCODE_CONFIG, JSON.stringify(zcfg, null, 2) + '\n', 'utf-8');
-            actions.push(`Removed ${removed} migrated MCP server(s) from ${item.harness} config (${path.basename(item.filePath)})`);
-          }
-        }
-      } else if (item.filePath.endsWith('.toml')) {
+      if (item.filePath.endsWith('.toml')) {
         // For TOML configs like ~/.codex/config.toml, surgical regex removal of migrated [mcp_servers.<name>] sections
         let content = await fsp.readFile(item.filePath, 'utf-8');
         let modified = false;

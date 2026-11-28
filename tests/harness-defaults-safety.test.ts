@@ -115,14 +115,14 @@ trust_level = "trusted"
     expect(content).toContain('[projects."/work"]');
   });
 
-  test('ZCode: centralisation removes migrated servers but keeps sibling mcp settings', async () => {
-    const ws = await makeTmp('zcode-sibling-ws-');
+  test('ZCode: user scope is the manager\'s store — heal never strips or migrates its servers', async () => {
+    const ws = await makeTmp('zcode-user-scope-ws-');
     const zcode = {
       mcp: {
         timeout: 45,
         servers: {
-          migrated: { command: '/bin/migrated' },
-          handwritten: { command: '/bin/keep-me' }
+          search2ai: { command: '/bin/search2ai' },
+          handwritten: { command: '/bin/mine' }
         }
       },
       features: { memory: false }
@@ -130,18 +130,24 @@ trust_level = "trusted"
     await fsp.mkdir(path.dirname(GLOBAL_ZCODE_CONFIG), { recursive: true });
     await fsp.writeFile(GLOBAL_ZCODE_CONFIG, JSON.stringify(zcode, null, 2), 'utf-8');
 
+    // User scope is not a foreign harness declaration, so discovery must never report it.
+    const { discoverUnmigratedHarnessMcps } = await import('../.agent/src/clean-global');
+    const found = await discoverUnmigratedHarnessMcps();
+    expect(found.find(entry => entry.filePath === GLOBAL_ZCODE_CONFIG)).toBeUndefined();
+
     await healWorkspace(ws);
 
+    // Every user-scope server survives heal byte-for-byte in its scope: an active global MCP
+    // must keep resolving in the harness, not silently downgrade to catalog-only.
     const after = JSON.parse(await fsp.readFile(GLOBAL_ZCODE_CONFIG, 'utf-8'));
     expect(after.mcp.timeout).toBe(45);
-    expect(after.mcp.servers.migrated).toBeUndefined();
+    expect(after.mcp.servers.search2ai).toEqual({ command: '/bin/search2ai' });
+    expect(after.mcp.servers.handwritten).toEqual({ command: '/bin/mine' });
     expect(after.features).toEqual({ memory: false });
-    // Any other server left in the harness is a declaration by policy: it moves to the catalog.
-    expect(after.mcp.servers.handwritten).toBeUndefined();
-    expect(JSON.parse(await fsp.readFile(GLOBAL_MCPS_FILE, 'utf-8')).mcpServers.handwritten).toBeDefined();
-
+    // Nothing was migrated out of user scope, so the catalog gained no new entries either.
     const catalog = JSON.parse(await fsp.readFile(GLOBAL_MCPS_FILE, 'utf-8'));
-    expect(catalog.mcpServers.migrated).toBeDefined();
+    expect(catalog.mcpServers.search2ai).toBeUndefined();
+    expect(catalog.mcpServers.handwritten).toBeUndefined();
   });
 
   test('Claude: administrator MCP policy is reported, absent policy is not', async () => {
