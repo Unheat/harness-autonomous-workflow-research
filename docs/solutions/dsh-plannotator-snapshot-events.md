@@ -1,5 +1,9 @@
 # Solution: dsh-plannotator Plan Mode Intercept Fix
 
+## Status
+
+Fixed in the fork [`Unheat/dsh-plannotator`](https://github.com/Unheat/dsh-plannotator) as `v0.2.1`; the desktop DSH profile now depends on `github:Unheat/dsh-plannotator#v0.2.1` instead of a hand-edited `node_modules` copy. Install and upgrade flow: [dsh-plannotator-fork-install.md](./dsh-plannotator-fork-install.md).
+
 ## Symptom
 When the agent executes `exit_plan_mode` while in plan mode, the official Plannotator UI does not open. Instead, DSH falls back to displaying its native inline review card and plan preview tab.
 

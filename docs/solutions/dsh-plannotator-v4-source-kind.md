@@ -1,5 +1,9 @@
 # Solution: dsh-plannotator Format V4 Producer-Owned Source Kind Fix
 
+## Status
+
+Fixed in the fork [`Unheat/dsh-plannotator`](https://github.com/Unheat/dsh-plannotator) as `v0.2.1`; both inject sites now build notices through `lib/source.js`. Install and upgrade flow: [dsh-plannotator-fork-install.md](./dsh-plannotator-fork-install.md).
+
 ## Symptom
 When submitting review feedback or approval notes from Plannotator (`/plannotator-last`, `/plannotator-review`, `/plannotator-annotate`, or Plan Mode approval notes), the turn immediately crashes with:
 ```text
