@@ -1,6 +1,6 @@
 ---
 name: harness-protocol
-description: Universal guideline and setup protocol for a clean, zero-bloat, cross-harness agent environment (ZCode, Claude Code, Cursor, Codex, DeepSeek Harness, OpenCode). Follow this protocol whenever creating, downloading, installing, moving, symlinking, or configuring skills, MCPs, hooks, and subagent permissions.
+description: Universal guideline and setup protocol for a clean, zero-bloat, cross-harness agent environment (ZCode, Claude Code, Cursor, Codex, DeepSeek Harness, OpenCode, Freebuff, pi-like hosts). Follow this protocol whenever creating, downloading, installing, activating, deactivating, auditing, trusting, migrating, symlinking, or configuring skills, MCPs, hooks, subagent permissions, or the per-harness projections that carry them.
 ---
 
 # Universal Cross-Harness Setup & Clean Environment Protocol
@@ -20,9 +20,9 @@ harness status
 # Browse the machine catalog (~/.agents/catalog/skills/ and ~/.agents/catalog/mcps.json)
 harness catalog
 
-# Enable/Disable a skill for current project (manages symlinks safely):
-harness skill add <name>        # e.g., harness skill add impeccable (symlinks from catalog)
-harness skill remove <name>     # safely unlinks; catalog source remains intact
+# Enable/Disable a skill for current project (installs catalog skills safely):
+harness skill add <name>        # e.g., harness skill add impeccable (installs a real folder from the catalog)
+harness skill remove <name>     # removes only the workspace copy; catalog source remains intact
 harness skill create <name>     # scaffolds project-private skill in .agents/skills/<name>
 
 # Enable/Disable an MCP server in local .mcp.json (preserves catalog definition):
@@ -33,11 +33,13 @@ harness mcp rm <server>         # removes server entry from local .mcp.json
 
 # Audit and self-heal cross-harness integrity:
 harness doctor                  # verifies adapter symlinks, token shields, unmigrated harness MCPs & global cleanliness
-harness heal                    # automatically restores missing or drifted adapter symlinks & centralizes harness MCPs into ~/.agents/catalog/mcps.json
+harness heal                    # restores drifted adapters, installs catalog skills as real folders & centralizes harness MCPs into ~/.agents/catalog/mcps.json
+harness mcp sync # re-projects manager truth into DSH, OpenCode and pi-like harnesses (heal runs it too)
+harness trust [dir] # records the user's explicit project-trust decision; --list reads it back (doctor/heal never write trust)
 harness clean-global            # sets heavy servers (rea, local-pdf-rag) to dormant & migrates global harness MCPs to central catalog
 
 # Scaffold a new workspace with 3-layer cross-harness architecture:
-harness init [dir]              # creates .agents/skills, .agent/agents, and all 5 adapter symlinks
+harness init [dir] # scaffolds .agents/skills, .agent/agents, .agent/hooks, .mcp.json and every per-harness adapter/projection
 
 # Launch interactive zero-prefix shell or web UI dashboard:
 harness start                   # interactive REPL: [harness: <workspace>] >
@@ -56,13 +58,15 @@ To prevent 10,000–30,000 tokens of unwanted previews from flooding model conte
 - **Rule**: Catalog definitions MUST NOT be declared as active globally. All harness-specific MCP declarations (~/.zcode, ~/.claude, ~/.cursor) are centralized here without duplication, keeping global harnesses clean.
 
 ### Tier 2: Local Project Workspace (Isolated Sandbox)
-- **Active Skills**: `.agents/skills/<name>` (symlinks to catalog for shared skills, or physical folders for project-exclusive skills).
+- **Active Skills**: `.agents/skills/<name>` (real folders: catalog-owned copies carry `.harness-projection.json`; project-exclusive skills are plain folders). A real folder is the one shape every harness can read, so activation never depends on a link being followed.
 - **Active MCPs**: Declared locally in `.mcp.json` at repository root.
 - **Rule**: Toggling a tool OFF removes/disables only the local pointer. The catalog remains pristine.
 
 ---
 
 ## 3. Protocol for Installing & Creating Skills
+
+Skill names are kebab-case (`/^[a-z0-9]+(?:-[a-z0-9]+)*$/`). DeepSeek Harness logs `invalid skill name` and drops any other name, so a name outside that grammar is not portable even when every other harness loads it (`harness skill create` sanitizes it, and `harness doctor` / the dashboard flag existing violations).
 
 Whenever an agent or user needs to add a new skill, follow this strict 2-case protocol:
 
@@ -77,7 +81,7 @@ Whenever an agent or user needs to add a new skill, follow this strict 2-case pr
    ```bash
    harness skill add <skill-name>
    ```
-   *(Creates symlink `.agents/skills/<name> -> ~/.agents/catalog/skills/<name>`. Visible to Claude, ZCode, Cursor instantly).*
+   *(Installs `.agents/skills/<name>` as a real folder copied from `~/.agents/catalog/skills/<name>`. Harnesses scan skill locations once per session, so restart the harness or start a new session before expecting the skill to appear; the copy carries `.harness-projection.json`, so `skill remove` deletes the copy instead of the catalog).*
 
 ### Case B: Creating a Project-Private Skill (Exclusive to Current Repo)
 1. **Scaffold locally via CLI**:
@@ -91,7 +95,9 @@ Whenever an agent or user needs to add a new skill, follow this strict 2-case pr
 ## 4. 3-Layer Cross-Harness Defense Architecture
 
 1. **Layer 1: OS Filesystem Routing (Symlinks)**:
-   - Harness adapter folders (`.claude/skills`, `.zcode/skills`, `.cursor/skills`, `.codex/skills`, `.dsh/skills`, `.opencode/skills`) are single directory symlinks pointing to `../.agents/skills`.
+   - Harness adapter folders (`.claude/skills`, `.cursor/skills`, `.codex/skills`, `.dsh/skills`, `.opencode/skills`) are single directory symlinks pointing to `../.agents/skills`.
+   - **Native readers get no adapter**: ZCode, pi-like hosts and **Freebuff** already read `.agents/skills`, so a `.zcode/skills`, `.pi/skills` or `.freebuff/skills` link is pruned (`NATIVE_SKILL_DISCOVERY_HARNESSES`) — a second pointer would duplicate every skill in the prompt. Freebuff reads `.agents/skills` and `.claude/skills`; `.freebuff/skills` is not in its resolver, and `.freebuff/` is its own state directory (`project-id`), so never create a skills link there.
+   - **Freebuff MCP is not `.mcp.json`**: it reads `.agents/mcp.json` (project → parent → `~/.agents/mcp.json`, later overrides), which is why `.agents/mcp.json` must stay in lockstep with the hub. A repository `.agents` holding `mcp.json` or executable `.ts` agents is trust-gated by the harness (skipped in non-interactive runs unless `CODEBUFF_TRUST_AGENT_DIRS=1`); `harness` never grants that trust. Markdown `.agents/agents/*.md` is not a Freebuff agent registry — local agents are executable TypeScript modules. `harness doctor` reports an untrusted, trust-gated `.agents` directory; it never writes `trusted-agent-dirs.json`.
 2. **Layer 2: Instruction Protocol (`AGENTS.md`)**:
    - `AGENTS.md` acts as universal law across harnesses, directing agents to follow `harness-protocol` and use `harness` CLI instead of creating arbitrary directories.
 3. **Layer 3: Active Safety Net (Hooks)**:
@@ -107,3 +113,14 @@ Whenever an agent or user needs to add a new skill, follow this strict 2-case pr
   disallowedTools: Skill
   ```
 - Stripping the `Skill` tool prevents the harness from injecting 7,000–10,000 tokens of skill previews on every subagent turn. Subagents receive needed context on-demand via Task Brief file paths.
+- Toggle or audit it with the CLI (`harness agent shield <name> <on|off>`, `harness agent list`) rather than editing frontmatter by hand.
+
+---
+
+## 6. Project Trust Gates
+
+A harness with a project-trust gate loads nothing from a repository until that folder is trusted, and a headless host cannot show the prompt.
+
+- **Trust is the user's decision, never the manager's.** `harness doctor` / `harness heal` only report trust gaps. The sole way trust gets written is the user running `harness trust [dir]`, and `harness trust --list` reads the decision back without writing. An agent may point at that command; it must never forge a trust store, hand-edit `~/.claude.json` or `~/.codex/config.toml`, or set `CODEBUFF_TRUST_AGENT_DIRS` to bypass the gate.
+- **Coverage**: pi (one entry per agent dir), Claude Code, Codex and ZCode (one digest per workspace MCP declaration) store a decision the command writes. Cursor keeps workspace trust in its own UI state, and OpenCode and DSH have no project-trust gate — those are reported as such, not skipped. Freebuff gates a repo `.agents` behind its own env flag, which the manager never sets either.
+- **A new session is required**: harnesses read the decision when a thread starts, so restart or open a new session after trusting.
