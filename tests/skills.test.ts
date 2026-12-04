@@ -23,7 +23,7 @@ describe('skills module', () => {
     await fsp.rm(tmpWs, { recursive: true, force: true });
   });
 
-  test('lifecycle: add, list, idempotency, and remove symlink', async () => {
+  test('lifecycle: add installs a real folder, list, idempotency, and remove', async () => {
     const tmpWs = await fsp.mkdtemp(path.join(os.tmpdir(), 'harness-test-skills-lifecycle-'));
 
     // Create a mock skill in global catalog
@@ -37,11 +37,19 @@ describe('skills module', () => {
       const addRes = await addSkill(tmpWs, mockSkillName);
       expect(addRes.success).toBe(true);
 
-      // 2. Verify listLocalSkills detects it as symlink
+      // 2. Verify it is a real folder with the catalog's bytes, not a symlink: Freebuff Desktop
+      // indexes only physical skill folders, so a link would be invisible there.
+      const localPath = path.join(tmpWs, '.agents', 'skills', mockSkillName);
+      expect((await fsp.lstat(localPath)).isSymbolicLink()).toBe(false);
+      expect(await fsp.readFile(path.join(localPath, 'SKILL.md'), 'utf-8')).toBe(
+        await fsp.readFile(path.join(mockGlobalDir, 'SKILL.md'), 'utf-8')
+      );
+      expect(await fsp.stat(path.join(localPath, '.harness-projection.json')).then(() => true)).toBe(true);
+
       const list1 = await listLocalSkills(tmpWs);
       expect(list1.length).toBe(1);
       expect(list1[0].name).toBe(mockSkillName);
-      expect(list1[0].isLink).toBe(true);
+      expect(list1[0].isLink).toBe(false);
 
       // 3. Adding again is a no-op success: the requested end state (active) already holds
       const addDup = await addSkill(tmpWs, mockSkillName);
@@ -53,9 +61,10 @@ describe('skills module', () => {
       const remRes = await removeSkill(tmpWs, mockSkillName);
       expect(remRes.success).toBe(true);
 
-      // 5. Verify local list is now empty
+      // 5. Verify local list is now empty, with no stale dormant twin left behind
       const list2 = await listLocalSkills(tmpWs);
       expect(list2.length).toBe(0);
+      expect(await fsp.stat(localPath).then(() => true).catch(() => false)).toBe(false);
 
       // 6. Verify global catalog file was NOT deleted
       const catalogExists = await fsp.stat(mockGlobalDir).then(() => true).catch(() => false);

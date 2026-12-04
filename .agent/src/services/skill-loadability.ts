@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { GLOBAL_CATALOG_SKILLS_DIR, GLOBAL_SKILLS_DIR } from '../config';
+import { isDshSkillName } from '../skill-paths';
 
 /**
  * Mirrors the Agent Skills / pi `SKILL.md` acceptance rules so the manager can report skills
@@ -12,7 +13,8 @@ import { GLOBAL_CATALOG_SKILLS_DIR, GLOBAL_SKILLS_DIR } from '../config';
  * missing `SKILL.md`, invalid YAML frontmatter, missing or empty `description`.
  *
  * Soft deviations (spec violations some harnesses enforce harder than pi does):
- * malformed `name`, oversized `description`.
+ * a non-kebab `name` — DSH's `isSkillName` rejects it and drops the skill; and an
+ * oversized `description`.
  */
 
 const SKILL_FILE_NAME = 'SKILL.md';
@@ -21,7 +23,6 @@ const FRONTMATTER_FENCE = '---';
 const MAX_NAME_LENGTH = 64;
 /** Agent Skills spec: description length cap. */
 const MAX_DESCRIPTION_LENGTH = 1024;
-const VALID_NAME_PATTERN = /^[a-z0-9-]+$/;
 
 export interface SkillLoadability {
   /** False when no harness can load this skill at all. */
@@ -49,9 +50,11 @@ function extractFrontmatter(content: string): string | null {
  */
 function describeNameProblem(name: string): string | null {
   if (name.length > MAX_NAME_LENGTH) return `name exceeds ${MAX_NAME_LENGTH} characters`;
-  if (!VALID_NAME_PATTERN.test(name)) return 'name must use lowercase a-z, 0-9 and hyphens only';
-  if (name.startsWith('-') || name.endsWith('-')) return 'name must not start or end with a hyphen';
-  if (name.includes('--')) return 'name must not contain consecutive hyphens';
+  // DSH is the strictest target harness: `@deepseek-ai/dsh-skill` uses exactly this grammar and
+  // its filesystem provider logs `invalid skill name` and drops the skill instead of warning.
+  if (!isDshSkillName(name)) {
+    return 'name must be kebab-case (lowercase a-z, 0-9, single hyphens); DSH silently ignores any other name';
+  }
   return null;
 }
 

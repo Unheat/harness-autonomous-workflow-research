@@ -1,11 +1,13 @@
 import './isolated-home';
+import fs from 'node:fs';
 import { describe, test, expect } from 'bun:test';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import yaml from 'yaml';
 
-const { syncDshProfileMcps, buildDshMcpEntry } = await import('../.agent/src/mcp-dsh');
+const { syncDshProfileMcps, buildDshMcpEntry, inspectDshProfileMcps, removeDshProfileMcp, dshLedgerPath, DSH_DESKTOP_PATCH, DSH_MCP_CLIENT_PLUGIN } = await import('../.agent/src/mcp-dsh');
+const { saveLocalMcps } = await import('../.agent/src/mcp');
 const { createLocalSkill, addSkill, removeSkill, listLocalSkills } = await import('../.agent/src/skills');
 const { ensureWorkspaceDirs, reconcileWorkspaceAdapters } = await import('../.agent/src/workspace');
 
@@ -116,7 +118,125 @@ describe('DSH Sync & Edge Cases Engine', () => {
       await fsp.rm(tmpDir, { recursive: true, force: true });
     });
 
-    test('syncDshProfileMcps: handles non-existent patch file gracefully without throwing', async () => {
+    test('syncDshProfileMcps: prunes only rows it wrote, never a foreign declaration', async () => {
+ const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dsh-ledger-test-'));
+ const patchFile = path.join(tmpDir, 'cordis.patch.yml');
+ const ledgerFile = path.join(tmpDir, '.harness-mcp-projection.json');
+
+ await fsp.writeFile(
+ patchFile,
+ `- insert:
+    - id: mcp-foreign
+      name: '${DSH_MCP_CLIENT_PLUGIN}'
+      config:
+        serverName: foreign
+        transport: stdio
+        command: /bin/foreign
+`,
+ 'utf-8'
+ );
+
+ // The manager has no record of writing "foreign", so sync must not delete it.
+ await syncDshProfileMcps({ mine: { command: '/bin/mine' } }, patchFile, ledgerFile);
+ const first = await fsp.readFile(patchFile, 'utf-8');
+ expect(first).toContain('mcp-mine');
+ expect(first).toContain('mcp-foreign');
+
+ const inspected = await inspectDshProfileMcps(patchFile, ledgerFile);
+ // A row whose name the manager already declares counts as its own before the ledger exists, so
+ // the first run against an older profile does not report the manager's own server as foreign.
+ const adopted = await inspectDshProfileMcps(patchFile, ledgerFile, ['foreign']);
+ expect(adopted.unmanaged).toEqual([]);
+ expect(inspected.projected).toEqual(['foreign', 'mine']);
+ expect(inspected.unmanaged).toEqual(['foreign']);
+ expect(inspected.missing).toEqual([]);
+
+ // A row the manager did write (ledger) is pruned once it stops being enabled.
+ await syncDshProfileMcps({}, patchFile, ledgerFile);
+ const second = await fsp.readFile(patchFile, 'utf-8');
+ expect(second).not.toContain('mcp-mine');
+ expect(second).toContain('mcp-foreign');
+ expect((await inspectDshProfileMcps(patchFile, ledgerFile)).missing).toEqual([]);
+
+ // Removing a foreign row is an explicit request, never a side effect.
+ expect(await removeDshProfileMcp('foreign', patchFile, ledgerFile)).toBe(true);
+ const third = await fsp.readFile(patchFile, 'utf-8');
+ expect(third).not.toContain('mcp-foreign');
+
+ await fsp.rm(tmpDir, { recursive: true, force: true });
+ });
+
+ test('syncDshProfileMcps: adopts a row with the same serverName instead of duplicating it', async () => {
+ const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dsh-adopt-test-'));
+ const patchFile = path.join(tmpDir, 'cordis.patch.yml');
+ const ledgerFile = path.join(tmpDir, '.harness-mcp-projection.json');
+
+ await fsp.writeFile(
+ patchFile,
+ `- insert:
+    - id: mcp-search2ai
+      name: '${DSH_MCP_CLIENT_PLUGIN}'
+      config:
+        serverName: search2ai
+        transport: stdio
+        command: /bin/old-search2ai
+`,
+ 'utf-8'
+ );
+
+ // A pre-existing row with a matching name must be replaced in place, never stacked twice.
+ await syncDshProfileMcps({ search2ai: { command: '/bin/new-search2ai' } }, patchFile, ledgerFile);
+ const content = await fsp.readFile(patchFile, 'utf-8');
+ const occurrences = content.match(/mcp-search2ai/g) || [];
+ expect(occurrences).toHaveLength(1);
+ expect(content).toContain('/bin/new-search2ai');
+ expect(content).not.toContain('/bin/old-search2ai');
+ expect((await inspectDshProfileMcps(patchFile, ledgerFile)).unmanaged).toEqual([]);
+
+ await fsp.rm(tmpDir, { recursive: true, force: true });
+ });
+
+ test('inspectDshProfileMcps: reports a ledger row the profile lost as missing', async () => {
+ const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dsh-missing-test-'));
+ const patchFile = path.join(tmpDir, 'cordis.patch.yml');
+ const ledgerFile = path.join(tmpDir, '.harness-mcp-projection.json');
+
+ await fsp.writeFile(patchFile, `- id: ui-settings
+  name: '@deepseek-ai/dsh-client-ui-settings'
+`, 'utf-8');
+ await syncDshProfileMcps({ search2ai: { command: '/bin/search2ai' } }, patchFile, ledgerFile);
+ expect((await inspectDshProfileMcps(patchFile, ledgerFile)).missing).toEqual([]);
+
+ // Someone rewrote the profile by hand: the manager must report the gap, not assume agreement.
+ await fsp.writeFile(patchFile, `- id: ui-settings
+  name: '@deepseek-ai/dsh-client-ui-settings'
+`, 'utf-8');
+ const inspected = await inspectDshProfileMcps(patchFile, ledgerFile);
+ expect(inspected.projected).toEqual([]);
+ expect(inspected.unmanaged).toEqual([]);
+ expect(inspected.missing).toEqual(['search2ai']);
+
+ await fsp.rm(tmpDir, { recursive: true, force: true });
+ });
+
+ test('saveLocalMcps: workspace toggles never rewrite the machine-wide DSH profile', async () => {
+ const wsDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dsh-scope-test-'));
+
+ // The isolated HOME is where the DSH desktop profile lives, so this is the exact file a workspace
+ // toggle used to overwrite with the workspace's own server set.
+ await fsp.mkdir(path.dirname(DSH_DESKTOP_PATCH), { recursive: true });
+ const userPatch = "- id: ui-settings\n  name: '@deepseek-ai/dsh-client-ui-settings'\n";
+ await fsp.writeFile(DSH_DESKTOP_PATCH, userPatch, 'utf-8');
+
+ await saveLocalMcps(wsDir, { 'workspace-only': { command: '/bin/workspace-only', enabled: true } });
+
+ expect(await fsp.readFile(DSH_DESKTOP_PATCH, 'utf-8')).toBe(userPatch);
+ expect((await inspectDshProfileMcps(DSH_DESKTOP_PATCH, dshLedgerPath(DSH_DESKTOP_PATCH))).projected).toEqual([]);
+
+ await fsp.rm(wsDir, { recursive: true, force: true });
+ });
+
+ test('syncDshProfileMcps: handles non-existent patch file gracefully without throwing', async () => {
       const nonExistent = '/tmp/definitely-not-existing-cordis-patch-file.yml';
       const res = await syncDshProfileMcps({ server1: { command: 'test', enabled: true } }, nonExistent);
       expect(res).toBe(false);

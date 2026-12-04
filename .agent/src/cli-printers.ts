@@ -2,13 +2,14 @@ import { colorize, COLORS, TOKENS_PER_SKILL_PREVIEW, TOKENS_PER_MCP_SCHEMA } fro
 import { getWorkspacePaths } from './workspace';
 import { getCatalogSkills, getCatalogMcps } from './catalog';
 import { getEffectiveSkillsList } from './skills-global';
-import { getEffectiveMcpList } from './mcp-global';
+import { getEffectiveMcpList, listGlobalMcps } from './mcp-global';
 import { listAllSubagents } from './subagents';
 import { auditWorkspace } from './doctor';
 import { inspectPiProjection } from './services/pi-mcp-projection';
 import { inspectSkillLoadability, resolveSkillDir } from './services/skill-loadability';
 import { describePiTrustGaps } from './services/pi-harness-trust';
 import { listLocalMcps } from './mcp';
+import { inspectDshProfileMcps } from './mcp-dsh';
 
 export async function printStatus(workspaceRoot: string): Promise<void> {
   const { name, root } = getWorkspacePaths(workspaceRoot);
@@ -84,6 +85,27 @@ export async function printStatus(workspaceRoot: string): Promise<void> {
     ? colorize('synced', COLORS.GREEN)
     : colorize(piProjection.state, piProjection.state === 'blocked' ? COLORS.RED : COLORS.YELLOW);
   console.log(`  ${COLORS.DIM}↳ pi-like projection (.pi/mcp.json): ${piProjection.servers} server(s), ${projectionTag}${COLORS.RESET}`);
+  // DSH reads a machine-wide profile, so the store and the harness can disagree. Print what the
+  // harness actually loads, not what the store hopes it loads.
+  const globalServers = await listGlobalMcps();
+  const dshState = await inspectDshProfileMcps(undefined, undefined, Object.keys(globalServers)).catch(() => null);
+  if (dshState) {
+    const loaded = dshState.projected.length ? dshState.projected.join(', ') : 'nothing';
+    console.log(` ${COLORS.DIM}↳ DSH profile (user scope only): ${loaded}${COLORS.RESET}`);
+    if (dshState.unmanaged.length) {
+      console.log(` ${colorize('⚠️ DSH loads unmanaged MCP server(s): ' + dshState.unmanaged.join(', ') + ' — run \`harness mcp dismiss <name>\` to remove', COLORS.YELLOW)}`);
+    }
+    if (dshState.missing.length) {
+      console.log(` ${colorize('⚠️ DSH profile is missing: ' + dshState.missing.join(', ') + ' — run \`harness mcp sync\`', COLORS.YELLOW)}`);
+    }
+    for (const [serverName, cfg] of Object.entries(await listLocalMcps(root).catch(() => ({})))) {
+      if (!cfg || cfg.enabled === false || (cfg as any).disabled === true) continue;
+      if (!(serverName in globalServers)) {
+        console.log(` ${colorize('⚠️ ' + serverName + ' is workspace scope only — DSH loads user scope, so it will not load there', COLORS.YELLOW)}`);
+      }
+    }
+  }
+
   for (const gap of describePiTrustGaps(root)) {
     console.log(`  ${colorize('⚠️  ' + gap, COLORS.YELLOW)}`);
   }
@@ -196,6 +218,7 @@ export function printHelp(): void {
   console.log(`  ${COLORS.BOLD}skill remove <name>${COLORS.RESET}    Disable skill in workspace (moves to dormant or unlinks)`);
   console.log(`  ${COLORS.BOLD}skill delete <name>${COLORS.RESET}    Permanently delete skill (--catalog to purge central store)`);
   console.log(`  ${COLORS.BOLD}skill global on/off <n>${COLORS.RESET}Toggle skill globally (ZCode, Claude, DSH)`);
+  console.log(`  ${COLORS.BOLD}skill global adopt <n>${COLORS.RESET}Move a hand-made global skill into the catalog, then toggle it`);
   console.log(`  ${COLORS.BOLD}mcp on/off/rm <srv>${COLORS.RESET}    Manage local workspace MCP server`);
   console.log(`  ${COLORS.BOLD}mcp global on/off/rm${COLORS.RESET}   Manage global MCP server in ~/.zcode/cli/config.json`);
   console.log(`  ${COLORS.BOLD}mcp sync${COLORS.RESET}                Re-project manager truth into DSH + pi-like harnesses`);

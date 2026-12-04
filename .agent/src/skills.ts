@@ -6,7 +6,8 @@ import { ensureSkillInvocable } from './catalog';
 import { getWorkspacePaths, ensureWorkspaceDirs } from './workspace';
 import type { LocalSkillInfo, OperationResult, SkillRemoveResult, SkillCreateResult } from './types';
 
-import { isValidSkillName, globalSkillRoots } from './skill-paths';
+import { isValidSkillName, sanitizeSkillName, globalSkillRoots } from './skill-paths';
+import { materializeSkill, readSkillProjection } from './services/skill-projection';
 
 export function isSkillActiveGlobally(skillName: string): boolean {
   return isValidSkillName(skillName) && globalSkillRoots().some(root => fs.existsSync(path.join(root, skillName, 'SKILL.md')));
@@ -69,7 +70,8 @@ async function discardDormantTwin(dormantTarget: string): Promise<boolean> {
 
 /**
  * Activates a skill in the workspace.
- * Restores from dormant if present, or symlinks from global catalog.
+ * Restores from dormant if present, otherwise installs a real folder copied from the catalog.
+ * A symlink would be invisible to harnesses that do not follow links (Freebuff Desktop).
  */
 export async function addSkill(workspaceRoot: string, rawSkillName: string): Promise<OperationResult> {
   const skillName = (rawSkillName || '').trim();
@@ -116,11 +118,10 @@ export async function addSkill(workspaceRoot: string, rawSkillName: string): Pro
 
   if (fs.existsSync(catalogSource)) {
     try {
-      await fsp.symlink(catalogSource, localTarget);
-      await ensureSkillInvocable(catalogSource);
-      return { success: true, message: `Enabled skill "${skillName}" (symlinked from catalog).` };
+      await materializeSkill(catalogSource, localTarget, skillName);
+      return { success: true, message: `Enabled skill "${skillName}" (installed as a real folder; every harness can read it).` };
     } catch (err: any) {
-      return { success: false, message: `Failed to create symlink: ${err.message}` };
+      return { success: false, message: `Failed to install skill copy: ${err.message}` };
     }
   }
 
@@ -159,6 +160,17 @@ export async function removeSkill(
     }
   }
 
+  if (await readSkillProjection(localTarget)) {
+    // A manager-installed copy is regenerable, and leaving it in dormant would make a later
+    // `add` restore a stale snapshot instead of the catalog. Remove it; the catalog keeps the skill.
+    try {
+      await fsp.rm(localTarget, { recursive: true, force: true });
+      return { success: true, message: `Disabled skill "${skillName}" (removed workspace copy; catalog preserved).` };
+    } catch (err: any) {
+      return { success: false, message: `Failed to remove skill copy: ${err.message}` };
+    }
+  }
+
   if (permanentDelete) {
     try {
       await fsp.rm(localTarget, { recursive: true, force: true });
@@ -193,10 +205,15 @@ export async function createLocalSkill(
   rawSkillName: string,
   description = ''
 ): Promise<SkillCreateResult> {
-  const skillName = (rawSkillName || '').trim();
-  if (!isValidSkillName(skillName)) {
-    return { success: false, message: `Invalid skill name: "${rawSkillName}"` };
+  const trimmedName = (rawSkillName || '').trim();
+  // The folder and the frontmatter `name` must share the strictest harness grammar (DSH's
+  // kebab-case); a human-typed name is normalized instead of silently installing a skill that
+  // DSH will reject at discovery time.
+  const skillName = sanitizeSkillName(trimmedName);
+  if (!skillName) {
+    return { success: false, message: `Invalid skill name: "${rawSkillName}". Use lowercase a-z, 0-9 and hyphens.` };
   }
+  const wasSanitized = skillName !== trimmedName;
 
   await ensureWorkspaceDirs(workspaceRoot);
   const { skillsDir, dormantSkillsDir } = getWorkspacePaths(workspaceRoot);
@@ -215,7 +232,7 @@ export async function createLocalSkill(
     await fsp.writeFile(path.join(skillFolder, 'SKILL.md'), content, 'utf-8');
     return {
       success: true,
-      message: `Created project-private skill "${skillName}" in .agents/skills/${skillName}/`,
+      message: `Created project-private skill "${skillName}"${wasSanitized ? ` (sanitized from "${trimmedName}"; DSH silently ignores any other name)` : ''} in .agents/skills/${skillName}/`,
       path: path.join(skillFolder, 'SKILL.md')
     };
   } catch (err: any) {

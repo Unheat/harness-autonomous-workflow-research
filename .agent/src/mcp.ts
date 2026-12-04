@@ -3,7 +3,6 @@ import fsp from 'node:fs/promises';
 import { getWorkspacePaths, ensureWorkspaceDirs } from './workspace';
 import { getCatalogMcps } from './catalog';
 import { GLOBAL_CATALOG_DIR, GLOBAL_MCPS_FILE } from './config';
-import { syncDshProfileMcps } from './mcp-dsh';
 import { syncPiProjectMcps } from './services/pi-mcp-projection';
 import { syncOpencodeProjectMcps } from './services/opencode-mcp-projection';
 import type { McpServerConfig, OperationResult } from './types';
@@ -47,8 +46,12 @@ export async function listLocalMcps(workspaceRoot: string): Promise<Record<strin
 
 /**
  * Persists servers to local .mcp.json and .agents/mcp.json in lockstep.
- * Also projects them into every harness whose dialect differs from the hub
- * (DeepSeek Harness profile, pi-like `.pi/mcp.json`).
+ * Also projects them into the harnesses that read a project-scope file (pi-like `.pi/mcp.json`,
+ * OpenCode `.opencode/opencode.json`).
+ *
+ * DeepSeek Harness is deliberately absent: its MCP rows live in a machine-wide profile, so writing
+ * a workspace projection there would hand one project's tools to every workspace. User scope is the
+ * only scope DSH can honour, and `saveGlobalMcps` is the only writer that syncs it.
  */
 export async function saveLocalMcps(
   workspaceRoot: string,
@@ -63,9 +66,6 @@ export async function saveLocalMcps(
   try {
     await fsp.writeFile(agentMcpSymlink, payload, 'utf-8');
   } catch {}
-
-  // Synchronize enabled MCP servers into DeepSeek Harness desktop profile
-  await syncDshProfileMcps(mcpServers).catch(() => {});
 
   // Regenerate the pi-like harness projection (.pi/mcp.json) from the same source of truth
   await syncPiProjectMcps(workspaceRoot, mcpServers).catch(() => {});

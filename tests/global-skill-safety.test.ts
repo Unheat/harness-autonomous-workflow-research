@@ -3,7 +3,7 @@ import { test, expect } from 'bun:test';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import { enableGlobalSkill, disableGlobalSkill, listGlobalActiveSkills } from '../.agent/src/skills-global';
+import { enableGlobalSkill, disableGlobalSkill, adoptGlobalSkill, getEffectiveSkillsList, listGlobalActiveSkills } from '../.agent/src/skills-global';
 import { removeSkill, isSkillActiveGlobally } from '../.agent/src/skills';
 import { deleteSkillPermanent } from '../.agent/src/services/skill-service';
 
@@ -49,6 +49,52 @@ test('global toggles preserve divergent physical skill copies rather than overwr
   expect(await fs.readFile(path.join(home, '.zcode/skills', name, 'SKILL.md'), 'utf8')).toBe(original);
   expect((await disableGlobalSkill(name)).success).toBe(false);
   expect(await fs.readFile(path.join(home, '.zcode/skills', name, 'SKILL.md'), 'utf8')).toBe(original);
+});
+
+test('adopt migrates a hand-made global skill into the catalog and turns it off', async () => {
+  const name = 'adopt-fixture';
+  await skill(path.join(home, '.agents/catalog/skills'), name, 'stale catalog version');
+  await skill(path.join(home, '.claude/skills'), name, 'newer private version');
+
+  const refused = await disableGlobalSkill(name);
+  expect(refused.success).toBe(false);
+  expect(refused.requiresMigration).toBe(true);
+
+  const result = await adoptGlobalSkill(name);
+  expect(result.success).toBe(true);
+  expect(await fs.lstat(path.join(home, '.claude/skills', name)).catch(() => null)).toBeNull();
+  expect(await fs.readFile(path.join(home, '.agents/catalog/skills', name, 'SKILL.md'), 'utf8')).toContain('newer private version');
+  expect((await listGlobalActiveSkills()).some(s => s.name === name)).toBe(false);
+
+  const backups = await fs.readdir(path.join(home, '.agents/catalog/.backups/skills'));
+  expect(backups.some(entry => entry.startsWith(`${name}-`))).toBe(true);
+
+  // The migrated skill is a normal catalog resource again: toggle on projects owned links, toggle off removes them.
+  expect((await enableGlobalSkill(name)).success).toBe(true);
+  expect(await fs.lstat(path.join(home, '.zcode/skills', name)).then(stat => stat.isSymbolicLink())).toBe(true);
+  expect((await disableGlobalSkill(name)).success).toBe(true);
+});
+
+test('adopt leaves manager-owned links alone and rejects invalid names', async () => {
+  const name = 'owned-fixture';
+  await skill(path.join(home, '.agents/catalog/skills'), name);
+  expect((await enableGlobalSkill(name)).success).toBe(true);
+
+  expect((await adoptGlobalSkill(name)).success).toBe(false);
+  expect(await fs.lstat(path.join(home, '.zcode/skills', name)).then(stat => stat.isSymbolicLink())).toBe(true);
+  expect((await adoptGlobalSkill('../owned-fixture')).success).toBe(false);
+  await disableGlobalSkill(name);
+});
+
+test('effective list flags physical global skills as needing migration, not owned links', async () => {
+  const name = 'needs-migration-fixture';
+  await skill(path.join(home, '.claude/skills'), name);
+  const list = await getEffectiveSkillsList(home);
+  const physical = list.find(s => s.name === name);
+  expect(physical?.isGlobalActive).toBe(true);
+  expect(physical?.needsMigration).toBe(true);
+  expect(list.find(s => s.name === 'harness-protocol')?.needsMigration).toBe(false);
+  await adoptGlobalSkill(name);
 });
 
 test('permanent delete removes dangling links without touching sibling skills', async () => {

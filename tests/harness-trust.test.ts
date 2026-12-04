@@ -85,8 +85,11 @@ describe('harness trust grants one explicit user decision per harness', () => {
     };
 
     const results = await trustProject(workspace);
-    const statuses = results.filter(result => result.harness !== 'Cursor').map(result => result.status);
-    expect(statuses.every(status => status === 'already')).toBe(true);
+    // Harnesses with no trust gate report "unsupported" whenever their config directory exists on
+    // the machine (Cursor, OpenCode, DSH), so only gated results carry an idempotency guarantee.
+    const gated = results.filter(result => result.status !== 'unsupported');
+    expect(gated.length).toBeGreaterThan(0);
+    expect(gated.every(result => result.status === 'already')).toBe(true);
 
     expect(await fsp.readFile(path.join(workspace, '.pi-agent', PI_TRUST_BASENAME), 'utf-8')).toBe(before.pi);
     expect(await fsp.readFile(path.join(os.homedir(), '.claude.json'), 'utf-8')).toBe(before.claude);

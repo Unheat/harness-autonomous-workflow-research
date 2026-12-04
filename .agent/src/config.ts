@@ -8,6 +8,13 @@ export const GLOBAL_CATALOG_SKILLS_DIR = path.join(GLOBAL_CATALOG_DIR, 'skills')
 export const GLOBAL_SKILLS_DIR = path.join(GLOBAL_AGENTS_DIR, 'skills');
 export const GLOBAL_MCPS_FILE = path.join(GLOBAL_CATALOG_DIR, 'mcps.json');
 
+/**
+ * Freebuff user-scope MCP projection (`~/.agents/mcp.json`). Freebuff resolves project ->
+ * parents -> home, so this file is the only user-scope declaration it can see in a repository
+ * that declares no `.agents/mcp.json` of its own.
+ */
+export const AGENTS_HOME_MCP_FILE = path.join(GLOBAL_AGENTS_DIR, 'mcp.json');
+
 export const GLOBAL_ZCODE_CONFIG = path.join(HOME_DIR, '.zcode', 'cli', 'config.json');
 export const GLOBAL_CLAUDE_CONFIG = path.join(HOME_DIR, '.claude', 'settings.json');
 
@@ -51,6 +58,34 @@ export const PI_LIKE_AGENT_DIRS_ENV = 'PI_LIKE_AGENT_DIRS';
 
 /** Agent directory used by a stock pi install when nothing relocates it. */
 export const PI_DEFAULT_AGENT_SUBPATH = [PI_PROJECT_CONFIG_DIR, 'agent'] as const;
+
+/**
+ * Freebuff/Codebuff config directory under `~/.config`. Development stacks append `-<environment>`
+ * (e.g. `manicode-staging`), which is why discovery enumerates the family instead of one path.
+ */
+export const FREEBUFF_CONFIG_DIR_BASENAME = 'manicode';
+
+/** Environment variable that relocates the Freebuff/Codebuff config directory (must be absolute). */
+export const FREEBUFF_CONFIG_DIR_ENV = 'FREEBUFF_CONFIG_DIR';
+
+/** Per-directory trust store holding approval of repository `.agents` directories. */
+export const FREEBUFF_TRUST_BASENAME = 'trusted-agent-dirs.json';
+
+/** One-run opt-in that trusts every repository agent directory, including non-interactive runs. */
+export const FREEBUFF_TRUST_AGENT_DIRS_ENV = 'CODEBUFF_TRUST_AGENT_DIRS';
+
+/** Extensions the Freebuff agent loader imports as executable `AgentDefinition` modules. */
+export const FREEBUFF_AGENT_FILE_EXTENSIONS = ['.ts', '.tsx', '.js', '.mjs', '.cjs'] as const;
+
+/** Repository-scoped `.agents` directory that the trust gate applies to. */
+export const FREEBUFF_AGENTS_SUBPATH = '.agents';
+
+/**
+ * Freebuff's own state directory in a workspace (`project-id` lives here). Its presence is the
+ * only reliable signal that a workspace is opened by Freebuff, so every Freebuff-only projection
+ * and audit is gated on it instead of charging unrelated repositories.
+ */
+export const FREEBUFF_PROJECT_DIR = '.freebuff';
 
 export const TOKENS_PER_SKILL_PREVIEW = 350;
 export const TOKENS_PER_MCP_SCHEMA = 300;

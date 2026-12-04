@@ -5,6 +5,7 @@ import { listLocalMcps } from './mcp';
 import { getCatalogMcps } from './catalog';
 import { syncDshProfileMcps } from './mcp-dsh';
 import { syncPiUserScopeMcps } from './services/pi-mcp-projection';
+import { syncAgentsHomeMcps } from './services/agents-home-mcp';
 import { isHostManagedMcpEntry } from './services/host-managed';
 import type { McpServerConfig, OperationResult, McpScopeState, EffectiveMcpInfo } from './types';
 
@@ -37,6 +38,8 @@ export async function saveGlobalMcps(servers: Record<string, McpServerConfig>): 
     await fsp.writeFile(GLOBAL_ZCODE_CONFIG, JSON.stringify(zcfg, null, 2) + '\n', 'utf-8');
     await syncDshProfileMcps(servers).catch(() => {});
     await syncPiUserScopeMcps(servers).catch(() => {});
+    // Freebuff reads neither the hub nor the ZCode config; without this it loads nothing.
+    await syncAgentsHomeMcps(servers).catch(() => {});
   } catch (err: any) {
     throw new Error(`Failed to save global config: ${err.message}`);
   }

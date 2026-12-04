@@ -452,7 +452,11 @@ describe('user scope: agent-dir projection is the manager, not a hand-maintained
     });
     expect(JSON.parse(await fsp.readFile(getPiProjectMcpPath(tmpDir), 'utf-8')).mcpServers.gitmcp).toBeDefined();
     expect(report.actions.some(a => a.includes(path.join(tmpDir, '.pi', 'mcp.json')))).toBe(true);
-    expect(report.warnings).toEqual([]);
+    // Workspace scope is not something DSH can honour: it reads a machine-wide profile. The manager
+ // says so instead of pretending the server reaches the harness.
+ expect(report.warnings).toEqual([
+ `MCP server "gitmcp" is workspace scope only; DeepSeek Harness reads user scope, so it will not load there. Enable it globally to use it in DSH.`
+ ]);
     expect(fs.existsSync(getPiUserScopeMcpPath(agentDir))).toBe(true);
   });
 
@@ -464,7 +468,9 @@ describe('user scope: agent-dir projection is the manager, not a hand-maintained
     const second = await syncHarnessProjections(tmpDir);
 
     expect(second.actions).toEqual([]);
-    expect(second.warnings).toEqual([]);
+    // The notice is stable state, not drift: it repeats until the server is global or removed.
+ expect(second.warnings).toHaveLength(1);
+ expect(second.warnings[0]).toContain('"gitmcp" is workspace scope only');
   });
 });
 

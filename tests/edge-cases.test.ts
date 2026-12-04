@@ -6,7 +6,7 @@ import os from 'node:os';
 
 const { listLocalMcps, saveLocalMcps, enableMcp, disableMcp, removeMcp } = await import('../.agent/src/mcp');
 const { listLocalSkills, addSkill, removeSkill, createLocalSkill } = await import('../.agent/src/skills');
-const { checkPortAvailable, findAvailablePort } = await import('../.agent/ui/server-helpers');
+const { checkPortAvailable, findAvailablePort, resolvePreferredPort } = await import('../.agent/ui/server-helpers');
 
 describe('Exhaustive Edge Cases & Fault Tolerance', () => {
   test('MCP: handles malformed JSON without crashing', async () => {
@@ -87,6 +87,17 @@ describe('Exhaustive Edge Cases & Fault Tolerance', () => {
     expect(readded.success).toBe(true);
 
     await fsp.rm(tmpWs, { recursive: true, force: true });
+  });
+
+  test('Network: an unusable PORT env value falls back to the default port', () => {
+    // PORT=0 means "any free port" to listen(), which prints an unreachable localhost:0 URL.
+    expect(resolvePreferredPort('0', 20894)).toBe(20894);
+    expect(resolvePreferredPort('', 20894)).toBe(20894);
+    expect(resolvePreferredPort(undefined, 20894)).toBe(20894);
+    expect(resolvePreferredPort('abc', 20894)).toBe(20894);
+    expect(resolvePreferredPort('70000', 20894)).toBe(20894);
+    expect(resolvePreferredPort('-1', 20894)).toBe(20894);
+    expect(resolvePreferredPort(' 3000 ', 20894)).toBe(3000);
   });
 
   test('Network: port probing handles available and unavailable ports', async () => {

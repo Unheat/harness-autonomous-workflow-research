@@ -6,7 +6,7 @@ import { getWorkspacePaths } from '../workspace';
 import { isValidSkillName } from '../skill-paths';
 import { GLOBAL_CATALOG_SKILLS_DIR, GLOBAL_SKILLS_DIR } from '../config';
 import { addSkill, removeSkill, isSkillActiveGlobally } from '../skills';
-import { enableGlobalSkill, disableGlobalSkill, getEffectiveSkillsList } from '../skills-global';
+import { enableGlobalSkill, disableGlobalSkill, adoptGlobalSkill, getEffectiveSkillsList } from '../skills-global';
 import type { OperationResult, EffectiveSkillInfo } from '../types';
 
 export interface DeleteSkillOptions {
@@ -86,4 +86,4 @@ export async function deleteSkillPermanent(
   };
 }
 
-export { addSkill, removeSkill, enableGlobalSkill, disableGlobalSkill, getEffectiveSkillsList, isSkillActiveGlobally };
+export { addSkill, removeSkill, enableGlobalSkill, disableGlobalSkill, adoptGlobalSkill, getEffectiveSkillsList, isSkillActiveGlobally };

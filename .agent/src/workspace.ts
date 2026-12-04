@@ -34,10 +34,11 @@ export const GENERATED_PROJECTION_FILES: GeneratedProjectionDef[] = [
 /**
  * Harnesses that read `.agents/skills` without an adapter.
  * ZCode treats the folder as its skills root; pi scans it from the project directory up to the git
- * root (its `.agents/skills` ancestor discovery). Both need pruning, not symlinking: a second
- * pointer would duplicate every skill in the prompt.
+ * root (its `.agents/skills` ancestor discovery); Freebuff loads `.agents/skills` (and
+ * `.claude/skills` / `.freebuff/skills`) as project skills. All need pruning, not symlinking: a
+ * second pointer would duplicate every skill in the prompt.
  */
-export const NATIVE_SKILL_DISCOVERY_HARNESSES: string[] = ['.zcode', '.pi'];
+export const NATIVE_SKILL_DISCOVERY_HARNESSES: string[] = ['.zcode', '.pi', '.freebuff'];
 
 export const ADAPTER_SYMLINKS: AdapterSymlinkDef[] = [
   // Skills adapters

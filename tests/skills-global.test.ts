@@ -4,8 +4,9 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 
-const { listGlobalActiveSkills, getEffectiveSkillsList } = await import('../.agent/src/skills-global');
+const { listGlobalActiveSkills, getEffectiveSkillsList, enableGlobalSkill, disableGlobalSkill } = await import('../.agent/src/skills-global');
 const { createLocalSkill, removeSkill, addSkill } = await import('../.agent/src/skills');
+const { GLOBAL_CATALOG_SKILLS_DIR } = await import('../.agent/src/config');
 
 describe('Skills Global & Scope Engine', () => {
   test('listGlobalActiveSkills: discovers global user skills', async () => {
@@ -76,6 +77,35 @@ describe('Skills Global & Scope Engine', () => {
       expect(entries[0].isProjectActive).toBe(true);
       expect(entries[0].effectiveActive).toBe(true);
     } finally {
+      await fsp.rm(tmpWs, { recursive: true, force: true });
+    }
+  });
+
+  test('enableGlobalSkill: drops an untouched project copy but keeps an edited one', async () => {
+    const tmpWs = await fsp.mkdtemp(path.join(os.tmpdir(), 'harness-test-skills-global-dedupe-'));
+    const catalogSkill = path.join(GLOBAL_CATALOG_SKILLS_DIR, 'global-dedupe-test');
+
+    try {
+      await fsp.mkdir(catalogSkill, { recursive: true });
+      await fsp.writeFile(path.join(catalogSkill, 'SKILL.md'), '---\nname: global-dedupe-test\ndescription: x\n---\n');
+      expect((await addSkill(tmpWs, 'global-dedupe-test')).success).toBe(true);
+
+      const local = path.join(tmpWs, '.agents', 'skills', 'global-dedupe-test');
+      expect(await fsp.stat(local).then(() => true)).toBe(true);
+
+      // Untouched projection: enabling it globally removes the project copy (no double injection).
+      expect((await enableGlobalSkill('global-dedupe-test', tmpWs)).success).toBe(true);
+      expect(await fsp.stat(local).then(() => true).catch(() => false)).toBe(false);
+
+      // Edited projection: disable global, reinstall, edit, enable again -> the user's copy survives.
+      await disableGlobalSkill('global-dedupe-test');
+      expect((await addSkill(tmpWs, 'global-dedupe-test')).success).toBe(true);
+      await fsp.writeFile(path.join(local, 'SKILL.md'), '---\nname: global-dedupe-test\ndescription: mine\n---\nmine\n');
+      await enableGlobalSkill('global-dedupe-test', tmpWs);
+      expect(await fsp.readFile(path.join(local, 'SKILL.md'), 'utf-8')).toContain('mine');
+    } finally {
+      await disableGlobalSkill('global-dedupe-test').catch(() => {});
+      await fsp.rm(catalogSkill, { recursive: true, force: true });
       await fsp.rm(tmpWs, { recursive: true, force: true });
     }
   });

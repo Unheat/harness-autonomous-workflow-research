@@ -4,10 +4,11 @@ import { spawn } from 'node:child_process';
 import { colorize, COLORS } from '../src/config';
 import { getWorkspacePaths, initWorkspace } from '../src/workspace';
 import { addSkill, removeSkill, createLocalSkill } from '../src/skills';
-import { enableGlobalSkill, disableGlobalSkill, deleteSkillPermanent } from '../src/services/skill-service';
+import { enableGlobalSkill, disableGlobalSkill, adoptGlobalSkill, deleteSkillPermanent } from '../src/services/skill-service';
 import { enableMcp, disableMcp, removeMcp, registerMcpInCatalog } from '../src/mcp';
 import { enableGlobalMcp, disableGlobalMcp, removeGlobalMcp } from '../src/mcp-global';
 import { syncHarnessProjections } from '../src/services/harness-sync-service';
+import { removeDshProfileMcp } from '../src/mcp-dsh';
 import { toggleSubagentTokenShield, deleteSubagentFile, findSubagentPath } from '../src/services/subagent-service';
 import { readConfigFile, resolveConfigPath, type ConfigTarget } from '../src/services/config-service';
 import { healWorkspace, cleanGlobal } from '../src/doctor';
@@ -135,8 +136,12 @@ async function handleSkillCommand(args: string[], root: string): Promise<void> {
     } else if (['off', 'disable'].includes(gAct) && gTarget) {
       const res = await disableGlobalSkill(gTarget);
       console.log(colorize(res.message, res.success ? COLORS.GREEN : COLORS.YELLOW));
+      if (res.requiresMigration) console.log(colorize(`  ↳ Migrate with: harness skill global adopt ${gTarget}`, COLORS.DIM));
+    } else if (['adopt', 'migrate'].includes(gAct) && gTarget) {
+      const res = await adoptGlobalSkill(gTarget);
+      console.log(colorize(res.message, res.success ? COLORS.GREEN : COLORS.YELLOW));
     } else {
-      console.log('Usage: skill global on <name> | skill global off <name>');
+      console.log('Usage: skill global on <name> | skill global off <name> | skill global adopt <name>');
     }
   } else if (['delete', 'del', 'purge'].includes(sub) && target) {
     const fromCatalog = args.includes('--catalog');
@@ -154,7 +159,7 @@ async function handleSkillCommand(args: string[], root: string): Promise<void> {
     const res = await createLocalSkill(root, target, desc);
     console.log(colorize(res.message, res.success ? COLORS.GREEN : COLORS.YELLOW));
   } else {
-    console.log('Usage: skill add <name> | skill remove <name> | skill delete <name> [--catalog] | skill global on/off <name>');
+    console.log('Usage: skill add <name> | skill remove <name> | skill delete <name> [--catalog] | skill global on/off/adopt <name>');
   }
 }
 
@@ -186,7 +191,17 @@ async function handleMcpCommand(args: string[], root: string): Promise<void> {
   } else if (['rm', 'remove', 'delete'].includes(sub) && target) {
     const res = await removeMcp(root, target);
     console.log(colorize(res.message, res.success ? COLORS.GREEN : COLORS.YELLOW));
-  } else if (['sync', 'project', 'refresh'].includes(sub)) {
+  } else if (['dismiss', 'unmanage', 'forget'].includes(sub) && target) {
+ // A row in DSH's profile that the manager never wrote is somebody else's declaration. Sync
+ // preserves it; this is the one explicit request that removes it.
+ const removed = await removeDshProfileMcp(target).catch(() => false);
+ console.log(colorize(
+ removed
+ ? `Removed unmanaged MCP row "${target}" from the DeepSeek Harness profile.`
+ : `No unmanaged MCP row "${target}" in the DeepSeek Harness profile.`,
+ removed ? COLORS.GREEN : COLORS.YELLOW
+ ));
+ } else if (['sync', 'project', 'refresh'].includes(sub)) {
     const report = await syncHarnessProjections(root);
     report.actions.forEach(a => console.log(colorize(`• ${a}`, COLORS.GREEN)));
     report.warnings.forEach(w => console.log(colorize(`⚠️  ${w}`, COLORS.YELLOW)));
@@ -198,7 +213,7 @@ async function handleMcpCommand(args: string[], root: string): Promise<void> {
     await enableMcp(root, target);
     console.log(colorize(`✅ Registered in catalog and enabled in workspace: ${target}`, COLORS.GREEN));
   } else {
-    console.log('Usage: mcp on <srv> | mcp off <srv> | mcp rm <srv> | mcp global on/off/rm <srv> | mcp sync');
+    console.log('Usage: mcp on <srv> | mcp off <srv> | mcp rm <srv> | mcp global on/off/rm <srv> | mcp sync | mcp dismiss <srv>');
   }
 }
 

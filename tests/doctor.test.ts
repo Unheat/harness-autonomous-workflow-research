@@ -44,4 +44,27 @@ describe('doctor module', () => {
       await fsp.rm(tmpWs, { recursive: true, force: true });
     }
   });
+
+  test('auditWorkspace: warns when Freebuff would skip a symlinked catalog skill', async () => {
+    const tmpWs = await fsp.mkdtemp(path.join(os.tmpdir(), 'harness-test-doctor-freebuff-'));
+    const catalogSkill = path.join(os.homedir(), '.agents', 'catalog', 'skills', 'doctor-linked');
+
+    try {
+      await fsp.mkdir(path.join(tmpWs, '.freebuff'), { recursive: true });
+      await fsp.mkdir(path.join(tmpWs, '.agents', 'skills'), { recursive: true });
+      await fsp.mkdir(catalogSkill, { recursive: true });
+      await fsp.writeFile(path.join(catalogSkill, 'SKILL.md'), '---\nname: doctor-linked\ndescription: x\n---\n');
+      await fsp.symlink(catalogSkill, path.join(tmpWs, '.agents', 'skills', 'doctor-linked'));
+
+      const audit = await auditWorkspace(tmpWs);
+      expect(audit.issues.some(issue => issue.message.includes('Freebuff Desktop skips symlinked skill folders'))).toBe(true);
+
+      await healWorkspace(tmpWs);
+      const healed = await auditWorkspace(tmpWs);
+      expect(healed.issues.some(issue => issue.message.includes('Freebuff Desktop skips symlinked skill folders'))).toBe(false);
+    } finally {
+      await fsp.rm(catalogSkill, { recursive: true, force: true });
+      await fsp.rm(tmpWs, { recursive: true, force: true });
+    }
+  });
 });

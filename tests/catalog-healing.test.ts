@@ -89,9 +89,96 @@ describe('Catalog Isolation, Continuous Discovery & Self-Healing', () => {
     const actions = await healWorkspace(tempWs);
     expect(actions.some(a => a.includes('harness-protocol') && a.includes('redundant'))).toBe(false);
 
-    // 3. Verify the valid local declaration is preserved
-    const existsAfter = await fsp.lstat(localLink).catch(() => null);
-    expect(existsAfter?.isSymbolicLink()).toBe(true);
+    // 3. The local declaration survives, now as a real folder (Freebuff Desktop skips symlinks)
+    const after = await fsp.lstat(localLink);
+    expect(after.isSymbolicLink()).toBe(false);
+    expect(after.isDirectory()).toBe(true);
+    expect(await fsp.readFile(path.join(localLink, 'SKILL.md'), 'utf-8')).toContain('harness-protocol');
+  });
+
+  test('healWorkspace: installs catalog symlinks as real folders with their nested files', async () => {
+    const skillsDir = path.join(tempWs, '.agents', 'skills');
+    await fsp.mkdir(skillsDir, { recursive: true });
+
+    const catalogSkill = path.join(os.homedir(), '.agents', 'catalog', 'skills', 'heal-materialize');
+    await fsp.mkdir(path.join(catalogSkill, 'references'), { recursive: true });
+    await fsp.writeFile(path.join(catalogSkill, 'SKILL.md'), '---\nname: heal-materialize\ndescription: Materialized test\n---\n');
+    await fsp.writeFile(path.join(catalogSkill, 'references', 'notes.md'), 'nested content\n');
+
+    const localLink = path.join(skillsDir, 'heal-materialize');
+    await fsp.symlink(catalogSkill, localLink);
+
+    try {
+      const actions = await healWorkspace(tempWs);
+      expect(actions.some(a => a.includes('Installed real skill folder: heal-materialize'))).toBe(true);
+
+      const stat = await fsp.lstat(localLink);
+      expect(stat.isSymbolicLink()).toBe(false);
+      expect(stat.isDirectory()).toBe(true);
+      expect(await fsp.readFile(path.join(localLink, 'references', 'notes.md'), 'utf-8')).toBe('nested content\n');
+      expect(await fsp.stat(path.join(localLink, '.harness-projection.json')).then(() => true)).toBe(true);
+      // Replacing the link must never write through it into the catalog.
+      expect(await fsp.stat(path.join(catalogSkill, 'SKILL.md')).then(() => true)).toBe(true);
+    } finally {
+      await fsp.rm(catalogSkill, { recursive: true, force: true });
+    }
+  });
+
+  test('healWorkspace: follows a catalog entry that links into a catalog repo', async () => {
+    // Real catalog entries are often `<catalog>/skills/<name>` -> `<catalog>/repos/<repo>/skills/<name>`;
+    // ownership must be judged by the link path, not by the resolved repo path.
+    const repoRoot = path.join(os.homedir(), '.agents', 'catalog', 'repos', 'test-repo');
+    const repoSkill = path.join(repoRoot, 'skills', 'repo-linked');
+    const catalogEntry = path.join(os.homedir(), '.agents', 'catalog', 'skills', 'repo-linked');
+    const skillsDir = path.join(tempWs, '.agents', 'skills');
+
+    await fsp.mkdir(repoSkill, { recursive: true });
+    await fsp.writeFile(path.join(repoSkill, 'SKILL.md'), '---\nname: repo-linked\ndescription: Repo-backed\n---\n');
+    await fsp.symlink(repoSkill, catalogEntry);
+    await fsp.mkdir(skillsDir, { recursive: true });
+    const localLink = path.join(skillsDir, 'repo-linked');
+    await fsp.symlink(catalogEntry, localLink);
+
+    try {
+      const actions = await healWorkspace(tempWs);
+      expect(actions.some(a => a.includes('Installed real skill folder: repo-linked'))).toBe(true);
+
+      const stat = await fsp.lstat(localLink);
+      expect(stat.isSymbolicLink()).toBe(false);
+      expect(stat.isDirectory()).toBe(true);
+      expect(await fsp.readFile(path.join(localLink, 'SKILL.md'), 'utf-8')).toContain('repo-linked');
+    } finally {
+      await fsp.rm(catalogEntry, { force: true });
+      await fsp.rm(repoRoot, { recursive: true, force: true });
+    }
+  });
+
+  test('healWorkspace: refreshes an untouched copy but preserves an edited one', async () => {
+    const skillName = 'refresh-test';
+    const catalogSkill = path.join(os.homedir(), '.agents', 'catalog', 'skills', skillName);
+    await fsp.mkdir(catalogSkill, { recursive: true });
+    await fsp.writeFile(path.join(catalogSkill, 'SKILL.md'), '---\nname: refresh-test\ndescription: v1\n---\nv1\n');
+
+    try {
+      expect((await addSkill(tempWs, skillName)).success).toBe(true);
+      const local = path.join(tempWs, '.agents', 'skills', skillName, 'SKILL.md');
+
+      // The catalog moved on; an untouched copy is safe to refresh.
+      await fsp.writeFile(path.join(catalogSkill, 'SKILL.md'), '---\nname: refresh-test\ndescription: v2\n---\nv2\n');
+      const healed = await healWorkspace(tempWs);
+      expect(healed.some(a => a.includes('Refreshed skill from catalog: refresh-test'))).toBe(true);
+      expect(await fsp.readFile(local, 'utf-8')).toContain('v2');
+
+      // The user edited the copy; a later catalog change must never overwrite that edit.
+      await fsp.writeFile(local, '---\nname: refresh-test\ndescription: mine\n---\nmine\n');
+      await fsp.writeFile(path.join(catalogSkill, 'SKILL.md'), '---\nname: refresh-test\ndescription: v3\n---\nv3\n');
+      const second = await healWorkspace(tempWs);
+      expect(second.some(a => a.includes('Kept edited skill copy: refresh-test'))).toBe(true);
+      expect(await fsp.readFile(local, 'utf-8')).toContain('mine');
+    } finally {
+      await fsp.rm(catalogSkill, { recursive: true, force: true });
+      await fsp.rm(path.join(tempWs, '.agents', 'skills', skillName), { recursive: true, force: true });
+    }
   });
 
   test('global skill lifecycle: enableGlobalSkill and disableGlobalSkill', async () => {

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import yaml from 'yaml';
 
-const { syncDshProfileMcps, DSH_MCP_CLIENT_PLUGIN } = await import('../.agent/src/mcp-dsh');
+const { syncDshProfileMcps, inspectDshProfileMcps, removeDshProfileMcp, DSH_MCP_CLIENT_PLUGIN } = await import('../.agent/src/mcp-dsh');
 const { removeTomlTable } = await import('../.agent/src/clean-global');
 const { checkClaudeManagedMcpPolicy } = await import('../.agent/src/doctor');
 const { healWorkspace } = await import('../.agent/src/doctor');
@@ -46,31 +46,53 @@ describe('harness-shipped defaults survive manager cleanup', () => {
     expect(stock.name).toBe('@deepseek-ai/dsh-mcp-resources');
   });
 
-  test('DSH: only rows carrying the client plugin name are replaced or pruned', async () => {
-    const dir = await makeTmp('dsh-own-');
-    const patch = path.join(dir, 'cordis.patch.yml');
-    await fsp.writeFile(
-      patch,
-      `${STOCK_MCP_RESOURCES}- id: mcp-stale-own
-  name: '${DSH_MCP_CLIENT_PLUGIN}'
-  config:
-    serverName: stale
-    transport: stdio
-    command: /bin/stale
+  test('DSH: rows the manager wrote are pruned, rows it never wrote are preserved and reported', async () => {
+ const dir = await makeTmp('dsh-own-');
+ const patch = path.join(dir, 'cordis.patch.yml');
+ const ledger = path.join(dir, '.harness-mcp-projection.json');
+ await fsp.writeFile(
+ patch,
+ `${STOCK_MCP_RESOURCES}- insert:
+    - id: mcp-foreign
+      name: '${DSH_MCP_CLIENT_PLUGIN}'
+      config:
+        serverName: foreign
+        transport: stdio
+        command: /bin/foreign
 `,
-      'utf-8'
-    );
+ 'utf-8'
+ );
 
-    await syncDshProfileMcps({ fresh: { command: '/bin/fresh' } }, patch);
-    const doc: any = yaml.parse(await fsp.readFile(patch, 'utf-8'));
-    const ids = doc.flatMap((entry: any) => entry.insert ?? [entry]).map((entry: any) => entry.id);
+ // First sync: a row the manager never wrote is another owner's declaration, so it survives.
+ await syncDshProfileMcps({ fresh: { command: '/bin/fresh' } }, patch, ledger);
+ const first: any = yaml.parse(await fsp.readFile(patch, 'utf-8'));
+ const firstIds = first.flatMap((entry: any) => entry.insert ?? [entry]).map((entry: any) => entry.id);
+ expect(firstIds).toContain('mcp-resources');
+ expect(firstIds).toContain('mcp-fresh');
+ expect(firstIds).toContain('mcp-foreign');
 
-    expect(ids).not.toContain('mcp-stale-own');
-    expect(ids).toContain('mcp-resources');
-    expect(ids).toContain('mcp-fresh');
-  });
+ // ...and it is reported as unmanaged instead of silently counted as the manager's own.
+ const inspected = await inspectDshProfileMcps(patch, ledger);
+ expect(inspected.unmanaged).toEqual(['foreign']);
+ expect(inspected.missing).toEqual([]);
 
-  test('DSH: an insert block holding a stock plugin is kept, its client rows dropped', async () => {
+ // A row the manager did write (recorded in the ledger) is pruned once it stops being enabled.
+ await syncDshProfileMcps({}, patch, ledger);
+ const second: any = yaml.parse(await fsp.readFile(patch, 'utf-8'));
+ const secondIds = second.flatMap((entry: any) => entry.insert ?? [entry]).map((entry: any) => entry.id);
+ expect(secondIds).not.toContain('mcp-fresh');
+ expect(secondIds).toContain('mcp-foreign');
+ expect(secondIds).toContain('mcp-resources');
+
+ // Removing a foreign row is an explicit request, never a side effect of sync.
+ expect(await removeDshProfileMcp('foreign', patch, ledger)).toBe(true);
+ const third: any = yaml.parse(await fsp.readFile(patch, 'utf-8'));
+ const thirdIds = third.flatMap((entry: any) => entry.insert ?? [entry]).map((entry: any) => entry.id);
+ expect(thirdIds).not.toContain('mcp-foreign');
+ expect(thirdIds).toContain('mcp-resources');
+ });
+
+ test('DSH: an insert block holding a stock plugin is kept, its client rows dropped', async () => {
     const dir = await makeTmp('dsh-insert-');
     const patch = path.join(dir, 'cordis.patch.yml');
     await fsp.writeFile(

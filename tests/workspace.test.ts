@@ -4,7 +4,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 
-const { findWorkspaceRoot, getWorkspacePaths, ensureWorkspaceDirs, initWorkspace } = await import('../.agent/src/workspace');
+const { findWorkspaceRoot, getWorkspacePaths, ensureWorkspaceDirs, initWorkspace, reconcileWorkspaceAdapters } = await import('../.agent/src/workspace');
 
 describe('workspace module', () => {
   test('findWorkspaceRoot: discovers root with .git / .agents', async () => {
@@ -82,6 +82,34 @@ describe('workspace module', () => {
     expect((await fsp.lstat(claudeSkills)).isSymbolicLink()).toBe(true);
     expect(await fsp.lstat(zcodeSkills).catch(() => null)).toBeNull();
     expect((await fsp.lstat(dshAgents)).isSymbolicLink()).toBe(true);
+
+    await fsp.rm(tmpDir, { recursive: true, force: true });
+  });
+
+  test('reconcileWorkspaceAdapters: prunes a redundant .freebuff/skills link (native discovery)', async () => {
+    const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'harness-test-freebuff-'));
+    await fsp.mkdir(path.join(tmpDir, '.agents', 'skills'), { recursive: true });
+    await fsp.mkdir(path.join(tmpDir, '.freebuff'), { recursive: true });
+    await fsp.symlink('../.agents/skills', path.join(tmpDir, '.freebuff', 'skills'));
+
+    const actions = await reconcileWorkspaceAdapters(tmpDir);
+
+    // Freebuff reads .agents/skills itself, so the second pointer is a duplicate, not an adapter.
+    expect(await fsp.lstat(path.join(tmpDir, '.freebuff', 'skills')).catch(() => null)).toBeNull();
+    expect(actions.some(action => action.includes('Pruned redundant .freebuff/skills'))).toBe(true);
+
+    await fsp.rm(tmpDir, { recursive: true, force: true });
+  });
+
+  test('reconcileWorkspaceAdapters: keeps a physical .freebuff/skills folder', async () => {
+    const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'harness-test-freebuff-physical-'));
+    await fsp.mkdir(path.join(tmpDir, '.agents', 'skills'), { recursive: true });
+    await fsp.mkdir(path.join(tmpDir, '.freebuff', 'skills'), { recursive: true });
+
+    await reconcileWorkspaceAdapters(tmpDir);
+
+    // Only links are pruned; a real folder is never the manager's to delete.
+    expect((await fsp.lstat(path.join(tmpDir, '.freebuff', 'skills'))).isSymbolicLink()).toBe(false);
 
     await fsp.rm(tmpDir, { recursive: true, force: true });
   });

@@ -1,6 +1,6 @@
 # Cross-Harness Agentic Workflow Architecture
 
-This repository is configured as a **Universal Agentic Workflow Hub**. It provides a single, portable architecture that runs consistently across all major AI agent harnesses (**ZCode, Claude Code, OpenAI Codex, DeepSeek Harness (DSH), OpenCode, Cursor**) without vendor lock-in and without context pollution.
+This repository is configured as a **Universal Agentic Workflow Hub**. It provides a single, portable architecture that runs consistently across all major AI agent harnesses (**ZCode, Claude Code, OpenAI Codex, DeepSeek Harness (DSH), OpenCode, Cursor, Freebuff**) without vendor lock-in and without context pollution.
 
 ---
 
@@ -105,7 +105,8 @@ Every cell is one of: **native** (harness reads the hub directly, no adapter), *
 | Codex | link `.codex/skills` | **projection** `.codex/agents/*.toml` (Codex does not read Markdown agents) | `~/.codex/config.toml` |
 | OpenCode | link `.opencode/skills` | link `.opencode/agents` | `~/.config/opencode/opencode.json` |
 | ZCode | **native** `.agents/skills` (adapter pruned) | link `.zcode/agents` | `~/.zcode/cli/config.json` (user scope store) |
-| DeepSeek Harness (DSH) | link `.dsh/skills` | link `.dsh/agents`, but only the `dsh-subagents` plugin reads it — and it reads `$DSH_HOME/agents` (global) only | **projection** `cordis.patch.yml` |
+| Freebuff | **native** `.agents/skills` (plus `.claude/skills` in the bundled SDK resolver; `.freebuff/skills` is not read; adapters pruned); **Desktop skips symlinked skill folders**, so activation installs a real folder; **project scope only** — user scope reaches it as a generated project copy (`syncFreebuffGlobalSkills`, marker `origin: global`), because the SDK adds the home roots only for a host that opts into `includeHomeSkills` | **Markdown unsupported** — local agents are executable `.agents/*.ts` modules (`AgentDefinition`), so `.agents/agents/*.md` is never read; ships built-in agents | **native** `.agents/mcp.json` (project → parent → `~/.agents/mcp.json`, later overrides) — **not** root `.mcp.json`; a repository `.agents` holding `mcp.json` is trust-gated |
+| DeepSeek Harness (DSH) | link `.dsh/skills` (also scans `.agents/skills` natively; frontmatter `name` must be kebab-case — `/^[a-z0-9]+(?:-[a-z0-9]+)*$/` — or DSH logs `invalid skill name` and drops the skill) | link `.dsh/agents`, but only the `dsh-subagents` plugin reads it — and it reads `$DSH_HOME/agents` (global) only | **projection** `cordis.patch.yml` |
 | pi / pi-like | **native** `.agents/skills` (user + ancestors, trust-gated) | **unsupported as a registry** — no `.pi/agents`; child tasks exist through the host (`subagent` when the provider exposes it, else `delegate_task`), so consumers dispatch prompt-only | **projection** `<workspace>/.pi/mcp.json` + `<agentDir>/mcp.json` |
 
 Three rules that follow from the matrix:
@@ -117,6 +118,23 @@ Three rules that follow from the matrix:
 3. A dialect difference is a **projection**, never a link. Codex is the live example: its agents are TOML,
    so `.codex/agents/*.toml` is generated from `.agent/agents/*.md` by `syncCodexSubagentProjection`, and a
    Markdown link there is pruned as poisonous (`harness doctor` reports it).
+4. Native discovery is not always obvious, so it must be **recorded, not inferred**. Freebuff loads
+   `.agents/skills` alongside `.claude/skills`; its bundled SDK does **not** read `.freebuff/skills`, which makes
+   that path the tempting-but-inert adapter (`.freebuff/` is Freebuff's own state directory, holding `project-id`).
+   An unlisted native reader is the failure mode this matrix prevents; a cell filled in from a plausible guess
+   is the second one.
+5. **Verify a cell against the harness's own source or docs before writing it.** Freebuff MCP is the live
+   example: it reads `.agents/mcp.json` (project, parent, then `~/.agents/mcp.json`), *not* root `.mcp.json`,
+   and a repository `.agents` that holds `mcp.json` or executable agent files is **trust-gated** — skipped in
+   non-interactive runs unless `CODEBUFF_TRUST_AGENT_DIRS=1` / `--trust-agents`, with `~/.agents` never gated.
+   `harness doctor` reports that gap (`describeFreebuffTrustGaps`) and never writes `trusted-agent-dirs.json`.
+   See [`docs/solutions/freebuff-native-discovery.md`](solutions/freebuff-native-discovery.md).
+6. A harness that reads **project scope only** needs user scope *projected down*, not merely linked up. Freebuff's
+   SDK resolves `{cwd}/.claude/skills` + `{cwd}/.agents/skills` and adds `~/.agents/skills` / `~/.claude/skills` only
+   when the host passes `includeHomeSkills` (default `false`; CLI and Desktop leave it unset). So `harness heal`
+   installs each globally enabled skill as a real `.agents/skills/<name>` folder marked `origin: 'global'`, refreshes
+   it when user scope changes, keeps it when the user edited it, and deletes it once the skill leaves user scope —
+   otherwise a global ON is active everywhere except the harness in front of you.
 
 Consumers that need reviewers on a harness with no registry do not wait for the manager: `swe-workflow`
 ships `manual.md` (prompt-only dispatch — agent body as system prompt, brief appended) and `inline.md`

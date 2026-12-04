@@ -43,6 +43,8 @@ export interface LocalSkillInfo {
 export interface OperationResult {
   success: boolean;
   message: string;
+  /** The mutation needs an explicit migration first (a physical copy the manager does not own). */
+  requiresMigration?: boolean;
 }
 
 export interface SkillRemoveResult extends OperationResult {
@@ -82,6 +84,8 @@ export interface EffectiveSkillInfo {
   isLink: boolean;
   /** True when the machine catalog owns a skill with this name. */
   inCatalog: boolean;
+  /** Active globally only through a physical folder the manager cannot toggle off. */
+  needsMigration: boolean;
   description: string;
 }
 

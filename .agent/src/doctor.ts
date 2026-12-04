@@ -4,8 +4,8 @@ import path from 'node:path';
 import os from 'node:os';
 import { GLOBAL_ZCODE_CONFIG, CLAUDE_MANAGED_MCP_CONFIG } from './config';
 import { ensureWorkspaceDirs, ADAPTER_SYMLINKS, reconcileWorkspaceAdapters, GENERATED_PROJECTION_FILES } from './workspace';
-import { ensureSkillInvocable } from './catalog';
 import { listGlobalActiveSkills } from './skills-global';
+import { listLocalSkills } from './skills';
 import { inspectSkillLoadability } from './services/skill-loadability';
 import { cleanGlobal, discoverUnmigratedHarnessMcps, centralizeHarnessMcps } from './clean-global';
 import { listLocalMcps } from './mcp';
@@ -14,7 +14,10 @@ import { inspectPiProjection, inspectPiUserScope } from './services/pi-mcp-proje
 import { inspectOpencodeProjection } from './services/opencode-mcp-projection';
 import { inspectCodexSubagentProjection } from './services/subagent-projection';
 import { describePiTrustGaps, listExistingPiAgentDirs } from './services/pi-harness-trust';
+import { describeFreebuffTrustGaps } from './services/freebuff-harness-trust';
+import { inspectAgentsHomeMcps } from './services/agents-home-mcp';
 import { syncHarnessProjections } from './services/harness-sync-service';
+import { reconcileSkillFolders, listSymlinkedCatalogSkills, listStaleSkillProjections, syncFreebuffGlobalSkills, isFreebuffWorkspace } from './services/skill-projection';
 import type { AuditResult, AuditIssue } from './types';
 
 export { cleanGlobal, discoverUnmigratedHarnessMcps, centralizeHarnessMcps };
@@ -126,6 +129,16 @@ export async function auditWorkspace(workspaceRoot: string): Promise<AuditResult
     }
   }
 
+  // 3b. Audit installed skill copies against the catalog: an untouched copy whose source changed
+  // is safe to refresh; an edited copy is the user's and is never reported as drift.
+  const staleSkillCopies = await listStaleSkillProjections(root);
+  if (staleSkillCopies.length > 0) {
+    issues.push({
+      severity: 'warning',
+      message: `Skill copy out of date with the catalog: ${staleSkillCopies.join(', ')}. Run \`harness heal\` to refresh untouched copies.`
+    });
+  }
+
   // 4. Audit global MCP shadowing and unmigrated harness MCP configs
   const unmigratedMcps = await discoverUnmigratedHarnessMcps();
   for (const item of unmigratedMcps) {
@@ -205,8 +218,41 @@ export async function auditWorkspace(workspaceRoot: string): Promise<AuditResult
   for (const warning of describePiTrustGaps(root)) {
     issues.push({ severity: 'warning', message: warning });
   }
+  // 6c. Audit the Freebuff trust gate: a skipped repo `.agents` silently drops its mcp.json/agents.
+  for (const warning of describeFreebuffTrustGaps(root)) {
+    issues.push({ severity: 'warning', message: warning });
+  }
+  // 6d. Freebuff Desktop indexes only physical folders under .agents/skills. A catalog symlink is
+  // invisible in its `/` menu and skills UI even though the skill is active for every other harness.
+  // Impact-gated on `.freebuff`: a workspace Freebuff never opened does not pay for this warning.
+  if (fs.existsSync(path.join(root, '.freebuff'))) {
+    const symlinkedSkills = await listSymlinkedCatalogSkills(root);
+    if (symlinkedSkills.length > 0) {
+      issues.push({
+        severity: 'warning',
+        message: `Freebuff Desktop skips symlinked skill folders, so ${symlinkedSkills.join(', ')} will not appear in its skills UI. Run \`harness heal\` to install real folders.`
+      });
+    }
+  }
 
-  // 7. Audit user-scope projections: `<agentDir>/mcp.json` must mirror the manager's global scope
+  // 6e. Freebuff resolves skills from project scope only (`includeHomeSkills` defaults to false in
+// @codebuff/sdk, and Desktop leaves it unset), so a user-scope skill that was never materialized
+// in this workspace is active everywhere except Freebuff. `harness heal` projects it; until then
+// the divergence is named, because nothing else reports it.
+if (isFreebuffWorkspace(root)) {
+  const workspaceSkills = new Set(
+    (await listLocalSkills(root)).filter(skill => !skill.isDormant).map(skill => skill.name)
+  );
+  const globalOnly = (await listGlobalActiveSkills()).filter(skill => !workspaceSkills.has(skill.name));
+  if (globalOnly.length > 0) {
+    issues.push({
+      severity: 'warning',
+      message: `Skill(s) ${globalOnly.map(skill => skill.name).join(', ')} are enabled at user scope but not installed in this workspace; Freebuff resolves project-scope skills only (includeHomeSkills defaults to false), so they will not appear there. Run \`harness heal\` to project them into this workspace, or \`harness skill global off <name>\` then \`harness skill add <name>\` to make one project-scoped.`
+    });
+  }
+}
+
+// 7. Audit user-scope projections: `<agentDir>/mcp.json` must mirror the manager's global scope
   const globalMcps = await listGlobalMcps();
   for (const agentDir of listExistingPiAgentDirs()) {
     const userScope = inspectPiUserScope(agentDir, globalMcps);
@@ -216,6 +262,22 @@ export async function auditWorkspace(workspaceRoot: string): Promise<AuditResult
         message: `${userScope.path} is ${userScope.state} (${userScope.servers} user-scope server(s) expected). Run \`harness mcp sync\` to align it with the manager.`
       });
     }
+  }
+
+  // 7b. Audit the Freebuff user-scope projection: Freebuff reads `~/.agents/mcp.json`, never the
+  // hub or `~/.zcode/cli/config.json`, so a stale file means user-scope servers load everywhere
+  // except Freebuff — exactly the divergence principle 1 forbids.
+  const agentsHome = await inspectAgentsHomeMcps(globalMcps).catch(() => null);
+  if (agentsHome?.state === 'blocked') {
+    issues.push({
+      severity: 'error',
+      message: `Freebuff user scope ${agentsHome.path} is a symlink into the hub. Run \`harness heal\` to prune.`
+    });
+  } else if (agentsHome && agentsHome.missing.length > 0) {
+    issues.push({
+      severity: 'warning',
+      message: `Freebuff user scope ${agentsHome.path} is out of step with the manager for ${agentsHome.missing.join(', ')}; Freebuff loads neither .mcp.json nor ~/.zcode/cli/config.json, so those servers will not load there. Run \`harness mcp sync\`.`
+    });
   }
 
   // 8. Audit administrator-level harness policy that silently disables the hub
@@ -277,28 +339,13 @@ export async function healWorkspace(workspaceRoot: string): Promise<string[]> {
     }
   }
 
-  // Prune broken skill symlinks in .agents/skills & sanitize invocation policy
-  const skillsDir = path.join(root, '.agents', 'skills');
-  if (fs.existsSync(skillsDir)) {
-    try {
-      const entries = await fsp.readdir(skillsDir, { withFileTypes: true });
-      for (const entry of entries) {
-        const p = path.join(skillsDir, entry.name);
-        if (entry.isSymbolicLink()) {
-          if (!fs.existsSync(p)) {
-            await fsp.unlink(p).catch(() => {});
-            actions.push(`Pruned dead skill link: ${entry.name}`);
-          } else {
-            await ensureSkillInvocable(p);
-          }
-        } else if (entry.isDirectory()) {
-          if (await ensureSkillInvocable(p)) {
-            actions.push(`Sanitized skill invocation policy: ${entry.name}`);
-          }
-        }
-      }
-    } catch {}
-  }
+  // Prune dead skill links, sanitize invocation policy, and install catalog links as real
+  // folders: Freebuff Desktop indexes only physical folders under .agents/skills.
+  actions.push(...await reconcileSkillFolders(root));
+
+  // Mirror user scope into a Freebuff workspace: it reads project-scope skills only, so without
+  // this a globally enabled skill is active everywhere except the harness running here.
+  actions.push(...await syncFreebuffGlobalSkills(root));
 
   // Centralize any unmigrated global harness MCPs into ~/.agents/catalog/mcps.json
   const mcpMigrationActions = await centralizeHarnessMcps();
