@@ -1,4 +1,5 @@
-import { colorize, COLORS, TOKENS_PER_SKILL_PREVIEW, TOKENS_PER_MCP_SCHEMA } from './config';
+import fs from 'node:fs';
+import { colorize, COLORS, AGENTS_HOME_MCP_FILE, TOKENS_PER_SKILL_PREVIEW, TOKENS_PER_MCP_SCHEMA } from './config';
 import { getWorkspacePaths } from './workspace';
 import { getCatalogSkills, getCatalogMcps } from './catalog';
 import { getEffectiveSkillsList } from './skills-global';
@@ -8,6 +9,7 @@ import { auditWorkspace } from './doctor';
 import { inspectPiProjection } from './services/pi-mcp-projection';
 import { inspectSkillLoadability, resolveSkillDir } from './services/skill-loadability';
 import { describePiTrustGaps } from './services/pi-harness-trust';
+import { isFreebuffWorkspace } from './services/skill-projection';
 import { listLocalMcps } from './mcp';
 import { inspectDshProfileMcps } from './mcp-dsh';
 
@@ -102,6 +104,21 @@ export async function printStatus(workspaceRoot: string): Promise<void> {
       if (!cfg || cfg.enabled === false || (cfg as any).disabled === true) continue;
       if (!(serverName in globalServers)) {
         console.log(` ${colorize('⚠️ ' + serverName + ' is workspace scope only — DSH loads user scope, so it will not load there', COLORS.YELLOW)}`);
+      }
+    }
+  }
+
+  // Freebuff registers the servers it offers a session from the user-scope file, so a workspace
+  // server it was told about in the UI shows up in no session. Name the scope, not the symptom.
+  if (isFreebuffWorkspace(root)) {
+    const localServers = await listLocalMcps(root).catch(() => ({} as Record<string, any>));
+    const onlyWorkspace = Object.entries(localServers)
+      .filter(([name, cfg]) => cfg && cfg.enabled !== false && (cfg as any).disabled !== true && !(name in globalServers))
+      .map(([name]) => name);
+    if (onlyWorkspace.length > 0) {
+      console.log(` ${colorize(`↳ Freebuff registers session servers from ${AGENTS_HOME_MCP_FILE} (user scope) — workspace-only: ${onlyWorkspace.join(', ')}`, COLORS.DIM)}`);
+      if (!fs.existsSync(AGENTS_HOME_MCP_FILE)) {
+        console.log(` ${colorize('⚠️ ' + AGENTS_HOME_MCP_FILE + ' does not exist yet — run `harness mcp sync`', COLORS.YELLOW)}`);
       }
     }
   }
