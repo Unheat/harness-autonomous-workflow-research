@@ -16,6 +16,9 @@ import { inspectCodexSubagentProjection } from './services/subagent-projection';
 import { describePiTrustGaps, listExistingPiAgentDirs } from './services/pi-harness-trust';
 import { describeFreebuffTrustGaps } from './services/freebuff-harness-trust';
 import { inspectAgentsHomeMcps } from './services/agents-home-mcp';
+import { inspectAntigravityProjectMcps } from './services/antigravity-project-mcp';
+import { inspectAntigravityUserMcps } from './services/antigravity-user-mcp';
+import { inspectAntigravityGlobalSkills } from './services/antigravity-skills-manifest';
 import { syncHarnessProjections } from './services/harness-sync-service';
 import { reconcileSkillFolders, listSymlinkedCatalogSkills, listStaleSkillProjections, syncFreebuffGlobalSkills, isFreebuffWorkspace } from './services/skill-projection';
 import type { AuditResult, AuditIssue } from './types';
@@ -208,6 +211,26 @@ export async function auditWorkspace(workspaceRoot: string): Promise<AuditResult
     });
   }
 
+  // 6b2. Audit the Antigravity workspace projection against the same hub declarations
+  const antigravityProjection = inspectAntigravityProjectMcps(root, localMcps);
+  if (antigravityProjection.state === 'blocked') {
+    issues.push({
+      severity: 'error',
+      message: `Antigravity projection ${antigravityProjection.path} is a symlink into the hub. Run \`harness heal\` to prune.`
+    });
+  } else if (antigravityProjection.state === 'missing' || antigravityProjection.state === 'stale') {
+    issues.push({
+      severity: 'warning',
+      message: `Antigravity projection ${antigravityProjection.path} is ${antigravityProjection.state} (${antigravityProjection.servers} server(s) expected). Run \`harness heal\` to regenerate.`
+    });
+  }
+  for (const issue of antigravityProjection.issues) {
+    issues.push({
+      severity: 'warning',
+      message: `Antigravity would reject MCP server "${issue.server}": ${issue.reason}.`
+    });
+  }
+
   for (const issue of piProjection.issues) {
     issues.push({
       severity: 'warning',
@@ -277,6 +300,39 @@ if (isFreebuffWorkspace(root)) {
     issues.push({
       severity: 'warning',
       message: `Freebuff user scope ${agentsHome.path} is out of step with the manager for ${agentsHome.missing.join(', ')}; Freebuff loads neither .mcp.json nor ~/.zcode/cli/config.json, so those servers will not load there. Run \`harness mcp sync\`.`
+    });
+  }
+
+  // 7c. Audit the Antigravity user-scope projections: its global mcp_config.json and the global
+  // skills manifest that must list ~/.agents/skills for user-scope skills to load there.
+  const antigravityUser = inspectAntigravityUserMcps(globalMcps);
+  if (antigravityUser?.state === 'blocked') {
+    issues.push({
+      severity: 'error',
+      message: `Antigravity user scope ${antigravityUser.path} is ${antigravityUser.reason ?? 'blocked'}. Fix it by hand; the manager never overwrites it.`
+    });
+  } else if (antigravityUser && antigravityUser.drift.length > 0) {
+    issues.push({
+      severity: 'warning',
+      message: `Antigravity user scope ${antigravityUser.path} is out of step with the manager for ${antigravityUser.drift.join(', ')}; Antigravity reads its own mcp_config.json, so those servers load differently there. Run \`harness mcp sync\`.`
+    });
+  }
+  for (const issue of antigravityUser?.issues ?? []) {
+    issues.push({
+      severity: 'warning',
+      message: `Antigravity would reject MCP server "${issue.server}": ${issue.reason}.`
+    });
+  }
+  const antigravitySkills = inspectAntigravityGlobalSkills();
+  if (antigravitySkills.state === 'blocked') {
+    issues.push({
+      severity: 'error',
+      message: `Antigravity skills manifest ${antigravitySkills.path} is ${antigravitySkills.reason ?? 'blocked'}. Fix it by hand; the manager never overwrites it.`
+    });
+  } else if (antigravitySkills.state === 'missing' || antigravitySkills.state === 'stale') {
+    issues.push({
+      severity: 'warning',
+      message: `Antigravity skills manifest ${antigravitySkills.path} is ${antigravitySkills.state}: it must list ~/.agents/skills so user-scope skills load in Antigravity. Run \`harness heal\` or \`harness mcp sync\`.`
     });
   }
 

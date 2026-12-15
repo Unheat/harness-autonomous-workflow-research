@@ -28,6 +28,7 @@ export interface GeneratedProjectionDef {
 export const GENERATED_PROJECTION_FILES: GeneratedProjectionDef[] = [
   { path: '.dsh/mcp.json', keepPhysicalFile: false, reason: 'DSH toolbox double-mounts raw MCP tools' },
   { path: '.pi/mcp.json', keepPhysicalFile: true, reason: 'pi reads a generated projection, not the hub' },
+  { path: '.agents/mcp_config.json', keepPhysicalFile: true, reason: 'Antigravity reads its own mcp_config.json dialect, not the hub' },
   { path: '.codex/agents', keepPhysicalFile: true, reason: 'Codex reads TOML agent files, not Markdown' }
 ];
 

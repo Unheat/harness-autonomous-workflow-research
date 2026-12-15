@@ -7,6 +7,7 @@ import { getEffectiveMcpList, listGlobalMcps } from './mcp-global';
 import { listAllSubagents } from './subagents';
 import { auditWorkspace } from './doctor';
 import { inspectPiProjection } from './services/pi-mcp-projection';
+import { inspectAntigravityProjectMcps } from './services/antigravity-project-mcp';
 import { inspectSkillLoadability, resolveSkillDir } from './services/skill-loadability';
 import { describePiTrustGaps } from './services/pi-harness-trust';
 import { isFreebuffWorkspace } from './services/skill-projection';
@@ -81,12 +82,18 @@ export async function printStatus(workspaceRoot: string): Promise<void> {
     console.log(`  ${COLORS.DIM}No MCP servers configured.${COLORS.RESET}`);
   }
 
-  // pi-like harnesses read a generated projection, not the hub, so surface its drift here.
-  const piProjection = inspectPiProjection(root, await listLocalMcps(root));
+  // pi-like harnesses and Antigravity read generated projections, not the hub, so surface drift here.
+  const localProjectionServers = await listLocalMcps(root);
+  const piProjection = inspectPiProjection(root, localProjectionServers);
   const projectionTag = piProjection.state === 'current'
     ? colorize('synced', COLORS.GREEN)
     : colorize(piProjection.state, piProjection.state === 'blocked' ? COLORS.RED : COLORS.YELLOW);
   console.log(`  ${COLORS.DIM}↳ pi-like projection (.pi/mcp.json): ${piProjection.servers} server(s), ${projectionTag}${COLORS.RESET}`);
+  const antigravityProjection = inspectAntigravityProjectMcps(root, localProjectionServers);
+  const antigravityTag = antigravityProjection.state === 'current'
+    ? colorize('synced', COLORS.GREEN)
+    : colorize(antigravityProjection.state, antigravityProjection.state === 'blocked' ? COLORS.RED : COLORS.YELLOW);
+  console.log(`  ${COLORS.DIM}↳ Antigravity projection (.agents/mcp_config.json): ${antigravityProjection.servers} server(s), ${antigravityTag}${COLORS.RESET}`);
   // DSH reads a machine-wide profile, so the store and the harness can disagree. Print what the
   // harness actually loads, not what the store hopes it loads.
   const globalServers = await listGlobalMcps();
@@ -238,7 +245,7 @@ export function printHelp(): void {
   console.log(`  ${COLORS.BOLD}skill global adopt <n>${COLORS.RESET}Move a hand-made global skill into the catalog, then toggle it`);
   console.log(`  ${COLORS.BOLD}mcp on/off/rm <srv>${COLORS.RESET}    Manage local workspace MCP server`);
   console.log(`  ${COLORS.BOLD}mcp global on/off/rm${COLORS.RESET}   Manage global MCP server in ~/.zcode/cli/config.json`);
-  console.log(`  ${COLORS.BOLD}mcp sync${COLORS.RESET}                Re-project manager truth into DSH + pi-like harnesses`);
+  console.log(`  ${COLORS.BOLD}mcp sync${COLORS.RESET}                Re-project manager truth into DSH, OpenCode, pi-like and Antigravity harnesses`);
   console.log(`  ${COLORS.BOLD}agent list${COLORS.RESET}             List subagents with Token Shield status`);
   console.log(`  ${COLORS.BOLD}agent shield <name> <m>${COLORS.RESET}Toggle subagent Token Shield (on | off)`);
   console.log(`  ${COLORS.BOLD}agent delete <name>${COLORS.RESET}    Permanently delete a subagent file`);

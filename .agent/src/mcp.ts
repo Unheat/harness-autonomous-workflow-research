@@ -5,6 +5,7 @@ import { getCatalogMcps } from './catalog';
 import { GLOBAL_CATALOG_DIR, GLOBAL_MCPS_FILE } from './config';
 import { syncPiProjectMcps } from './services/pi-mcp-projection';
 import { syncOpencodeProjectMcps } from './services/opencode-mcp-projection';
+import { syncAntigravityProjectMcps } from './services/antigravity-project-mcp';
 import type { McpServerConfig, OperationResult } from './types';
 
 function isValidName(name: string): boolean {
@@ -72,6 +73,9 @@ export async function saveLocalMcps(
 
   // Project the same declarations into OpenCode's `mcp.servers` dialect
   await syncOpencodeProjectMcps(workspaceRoot, mcpServers).catch(() => {});
+
+  // Project into Antigravity's workspace `mcp_config.json` dialect
+  await syncAntigravityProjectMcps(workspaceRoot, mcpServers).catch(() => {});
 }
 
 /**

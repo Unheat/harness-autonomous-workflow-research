@@ -4,6 +4,9 @@ import { syncDshProfileMcps, inspectDshProfileMcps } from '../mcp-dsh';
 import { syncPiProjectMcps, syncPiUserScopeMcps } from './pi-mcp-projection';
 import { syncOpencodeProjectMcps } from './opencode-mcp-projection';
 import { syncAgentsHomeMcps } from './agents-home-mcp';
+import { syncAntigravityProjectMcps } from './antigravity-project-mcp';
+import { syncAntigravityUserScopeMcps } from './antigravity-user-mcp';
+import { syncAntigravityGlobalSkills } from './antigravity-skills-manifest';
 import { isFreebuffWorkspace } from './skill-projection';
 
 /**
@@ -17,6 +20,9 @@ import { isFreebuffWorkspace } from './skill-projection';
  * - pi-like harnesses -> `<agentDir>/mcp.json` (user scope) and `<workspace>/.pi/mcp.json` (project
  *   scope)
  * - OpenCode 2 -> `<workspace>/.opencode/opencode.json` (project scope, `mcp.servers`)
+ * - Antigravity -> `<workspace>/.agents/mcp_config.json` (project scope) and
+ *   `~/.gemini/config/mcp_config.json` (user scope, ledger-backed merge); its global
+ *   `skills.json` manifest is also kept listing `~/.agents/skills`
  *
  * `harness mcp sync` runs exactly this, so "what the manager shows" and "what a harness loads"
  * cannot diverge without a visible report.
@@ -101,6 +107,16 @@ export async function syncHarnessProjections(workspaceRoot: string): Promise<Har
     actions.push(`Projected ${opencode.servers} workspace server(s) into ${opencode.path}`);
   }
 
+  const antigravityProject = await syncAntigravityProjectMcps(workspaceRoot, localServers);
+  if (antigravityProject.state === 'blocked') {
+    warnings.push(`${antigravityProject.path} is a symlink into the hub; run \`harness heal\` to prune it`);
+  } else if (antigravityProject.changed) {
+    actions.push(`Projected ${antigravityProject.servers} workspace server(s) into ${antigravityProject.path}`);
+  }
+  for (const issue of antigravityProject.issues) {
+    warnings.push(`Antigravity would reject MCP server "${issue.server}": ${issue.reason}`);
+  }
+
   for (const userScope of await syncPiUserScopeMcps(globalServers)) {
     if (userScope.state === 'blocked') {
       warnings.push(`${userScope.path} is a symlink; run \`harness heal\` to prune it`);
@@ -109,6 +125,23 @@ export async function syncHarnessProjections(workspaceRoot: string): Promise<Har
     if (userScope.changed && userScope.servers > 0) {
       actions.push(`Projected ${userScope.servers} user-scope server(s) into ${userScope.path}`);
     }
+  }
+
+  const antigravityUser = await syncAntigravityUserScopeMcps(globalServers);
+  if (antigravityUser.state === 'blocked') {
+    warnings.push(`${antigravityUser.path} is ${antigravityUser.reason ?? 'blocked'}; fix it by hand so Antigravity keeps loading the right servers`);
+  } else if (antigravityUser.changed) {
+    actions.push(`Projected ${antigravityUser.servers} user-scope server(s) into ${antigravityUser.path}`);
+  }
+  for (const issue of antigravityUser.issues) {
+    warnings.push(`Antigravity would reject MCP server "${issue.server}": ${issue.reason}`);
+  }
+
+  const antigravitySkills = await syncAntigravityGlobalSkills();
+  if (antigravitySkills.state === 'blocked') {
+    warnings.push(`${antigravitySkills.path} is ${antigravitySkills.reason ?? 'blocked'}; fix it by hand so user-scope skills keep loading in Antigravity`);
+  } else if (antigravitySkills.changed) {
+    actions.push(`Registered ~/.agents/skills in ${antigravitySkills.path} (Antigravity global skills)`);
   }
 
   return { actions, warnings };

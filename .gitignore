@@ -65,6 +65,9 @@ speckit-guide.md
 # Generated OpenCode MCP projection (harness heal rewrites it from .mcp.json)
 .opencode/opencode.json
 
+# Generated Antigravity MCP projection (harness heal rewrites it from .mcp.json)
+.agents/mcp_config.json
+
 # Skill suite linked from the machine catalog (canonical repo: Unheat/swe-workflow)
 .agents/skills/swe-workflow
 .agents/skills/judge-plan

@@ -6,6 +6,7 @@ import { getCatalogMcps } from './catalog';
 import { syncDshProfileMcps } from './mcp-dsh';
 import { syncPiUserScopeMcps } from './services/pi-mcp-projection';
 import { syncAgentsHomeMcps } from './services/agents-home-mcp';
+import { syncAntigravityUserScopeMcps } from './services/antigravity-user-mcp';
 import { isHostManagedMcpEntry } from './services/host-managed';
 import type { McpServerConfig, OperationResult, McpScopeState, EffectiveMcpInfo } from './types';
 
@@ -40,6 +41,8 @@ export async function saveGlobalMcps(servers: Record<string, McpServerConfig>): 
     await syncPiUserScopeMcps(servers).catch(() => {});
     // Freebuff reads neither the hub nor the ZCode config; without this it loads nothing.
     await syncAgentsHomeMcps(servers).catch(() => {});
+    // Antigravity reads its own global mcp_config.json; keep it in step with user scope.
+    await syncAntigravityUserScopeMcps(servers).catch(() => {});
   } catch (err: any) {
     throw new Error(`Failed to save global config: ${err.message}`);
   }

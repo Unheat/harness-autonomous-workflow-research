@@ -37,6 +37,18 @@ export const PI_PROJECT_MCP_BASENAME = 'mcp.json';
 /** Project-scope config directory read by OpenCode 2 (`.opencode/opencode.json`). */
 export const OPENCODE_PROJECT_CONFIG_DIR = '.opencode';
 
+/** Global Antigravity customization root (`~/.gemini/config`), shared by App, CLI and IDE. */
+export const ANTIGRAVITY_CONFIG_DIR = path.join(HOME_DIR, '.gemini', 'config');
+
+/** Global Antigravity MCP config (a generated projection of the manager's user scope). */
+export const ANTIGRAVITY_GLOBAL_MCP_FILE = path.join(ANTIGRAVITY_CONFIG_DIR, 'mcp_config.json');
+
+/** Global Antigravity skills manifest; its `entries` list extra skill roots to scan. */
+export const ANTIGRAVITY_GLOBAL_SKILLS_MANIFEST = path.join(ANTIGRAVITY_CONFIG_DIR, 'skills.json');
+
+/** Basename of the generated workspace MCP projection inside `.agents/`. */
+export const ANTIGRAVITY_PROJECT_MCP_BASENAME = 'mcp_config.json';
+
 /** Generated OpenCode project config basename. */
 export const OPENCODE_PROJECT_CONFIG_BASENAME = 'opencode.json';
 

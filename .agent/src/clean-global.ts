@@ -40,6 +40,8 @@ export interface UnmigratedHarnessMcp {
  * - ~/.codex/config.toml (mcp_servers)
  * - ~/.config/opencode/opencode.json (mcpServers)
  * - <agentDir>/mcp.json for every pi-like harness (stock ~/.pi/agent plus registered relocations)
+ * - ~/.gemini/config/mcp_config.json for Antigravity (a projection of manager user scope, so only
+ *   names the manager does not own are declarations)
  *
  * ~/.zcode/cli/config.json is deliberately absent: it is the manager's user-scope store, not a
  * foreign harness projection. Servers declared there are the owner's declarations, so migrating
@@ -137,6 +139,23 @@ export async function discoverUnmigratedHarnessMcps(): Promise<UnmigratedHarness
       );
       if (Object.keys(servers).length > 0) {
         results.push({ harness: `pi-like (${agentDir})`, filePath: piMcp, servers });
+      }
+    } catch {}
+  }
+
+  // 7. Antigravity: ~/.gemini/config/mcp_config.json. The file is a projection of user scope, so
+  // names the manager already owns are not declarations; only extra names need centralising.
+  const antigravityMcp = path.join(home, '.gemini', 'config', 'mcp_config.json');
+  if (fs.existsSync(antigravityMcp)) {
+    try {
+      const raw = await fsp.readFile(antigravityMcp, 'utf-8');
+      const cfg = JSON.parse(raw);
+      const declared = filterExternal(cfg?.mcpServers || {});
+      const servers = Object.fromEntries(
+        Object.entries(declared).filter(([name]) => !managedUserScope.has(name))
+      );
+      if (Object.keys(servers).length > 0) {
+        results.push({ harness: 'Antigravity', filePath: antigravityMcp, servers });
       }
     } catch {}
   }

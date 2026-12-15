@@ -1,7 +1,7 @@
 # 🔬 Autonomous Harness & Workflow Lab (`harness-autonomous-workflow-research`)
 
 > **Personal Research Journal & Architectural Lab for Constructing Autonomous Agentic Workflows Across LLM Harnesses.**  
-> *Target Harnesses: DeepSeek Harness (DSH), Claude Code, Cursor, Codex, OpenCode, and ZCode.*
+> *Target Harnesses: DeepSeek Harness (DSH), Claude Code, Cursor, Codex, OpenCode, ZCode, pi-like hosts, Freebuff, and Antigravity.*
 
 ---
 
@@ -47,7 +47,7 @@ A fast, strongly-typed CLI and visual dashboard (running on Bun + TypeScript) fo
 #### What it does:
 - **3-Tier Storage Lifecycle**: Keeps 40+ dormant tools in a central catalog (`~/.agents/catalog/`) at 0 token cost, symlinking only what your active workspace needs into `.agents/skills/`.
 - **Subagent Token Shielding**: Automatically strips non-essential skills and heavy tools from child subagent frontmatter (`toggleSubagentTokenShield`), preventing context window bloat.
-- **Cross-Harness Adapter Auto-Healing**: Reconciles and repairs symlinks for Claude Code (`.claude`), Cursor (`.cursor`), DeepSeek Harness (`.dsh`), Codex (`.codex`), OpenCode (`.opencode`), and ZCode (`.zcode`).
+- **Cross-Harness Adapter Auto-Healing**: Reconciles and repairs symlinks for Claude Code (`.claude`), Cursor (`.cursor`), DeepSeek Harness (`.dsh`), Codex (`.codex`), OpenCode (`.opencode`), and ZCode (`.zcode`), and regenerates harness-dialect MCP projections (pi `.pi/mcp.json`, OpenCode `.opencode/opencode.json`, Antigravity `.agents/mcp_config.json` and `~/.gemini/config/mcp_config.json`).
 - **Minimalist Vibe Coder Web UI**: Local dashboard served on port `20888` with token gauges, 1-click skill/MCP toggles, and live search.
 - **Catalog Promotion & Skill Import**: Any project-local folder skill can be promoted into the machine catalog ("📦") and is then relinked, so other workspaces can reuse it. "📥 Import" pulls local skills from another workspace folder, keeping each entry's nature — linked stays linked, private copy stays private — and never writes to the catalog.
 

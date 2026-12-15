@@ -1,6 +1,6 @@
 ---
 name: harness-protocol
-description: Universal guideline and setup protocol for a clean, zero-bloat, cross-harness agent environment (ZCode, Claude Code, Cursor, Codex, DeepSeek Harness, OpenCode, Freebuff, pi-like hosts). Follow this protocol whenever creating, downloading, installing, activating, deactivating, auditing, trusting, migrating, symlinking, or configuring skills, MCPs, hooks, subagent permissions, or the per-harness projections that carry them.
+description: Universal guideline and setup protocol for a clean, zero-bloat, cross-harness agent environment (ZCode, Claude Code, Cursor, Codex, DeepSeek Harness, OpenCode, Freebuff, Antigravity, pi-like hosts). Follow this protocol whenever creating, downloading, installing, activating, deactivating, auditing, trusting, migrating, symlinking, or configuring skills, MCPs, hooks, subagent permissions, or the per-harness projections that carry them.
 ---
 
 # Universal Cross-Harness Setup & Clean Environment Protocol
@@ -34,7 +34,7 @@ harness mcp rm <server>         # removes server entry from local .mcp.json
 # Audit and self-heal cross-harness integrity:
 harness doctor                  # verifies adapter symlinks, token shields, unmigrated harness MCPs & global cleanliness
 harness heal                    # restores drifted adapters, installs catalog skills as real folders & centralizes harness MCPs into ~/.agents/catalog/mcps.json
-harness mcp sync # re-projects manager truth into DSH, OpenCode and pi-like harnesses (heal runs it too)
+harness mcp sync # re-projects manager truth into DSH, OpenCode, pi-like and Antigravity harnesses (heal runs it too)
 harness trust [dir] # records the user's explicit project-trust decision; --list reads it back (doctor/heal never write trust)
 harness clean-global            # sets heavy servers (rea, local-pdf-rag) to dormant & migrates global harness MCPs to central catalog
 
@@ -96,7 +96,8 @@ Whenever an agent or user needs to add a new skill, follow this strict 2-case pr
 
 1. **Layer 1: OS Filesystem Routing (Symlinks)**:
    - Harness adapter folders (`.claude/skills`, `.cursor/skills`, `.codex/skills`, `.dsh/skills`, `.opencode/skills`) are single directory symlinks pointing to `../.agents/skills`.
-   - **Native readers get no adapter**: ZCode, pi-like hosts and **Freebuff** already read `.agents/skills`, so a `.zcode/skills`, `.pi/skills` or `.freebuff/skills` link is pruned (`NATIVE_SKILL_DISCOVERY_HARNESSES`) — a second pointer would duplicate every skill in the prompt. Freebuff reads `.agents/skills` and `.claude/skills`; `.freebuff/skills` is not in its resolver, and `.freebuff/` is its own state directory (`project-id`), so never create a skills link there.
+   - **Native readers get no adapter**: ZCode, pi-like hosts, **Freebuff** and **Antigravity** already read `.agents/skills`, so a `.zcode/skills`, `.pi/skills` or `.freebuff/skills` link is pruned (`NATIVE_SKILL_DISCOVERY_HARNESSES`) — a second pointer would duplicate every skill in the prompt. Freebuff reads `.agents/skills` and `.claude/skills`; `.freebuff/skills` is not in its resolver, and `.freebuff/` is its own state directory (`project-id`), so never create a skills link there.
+   - **Antigravity MCP is generated**: Antigravity (App, CLI, IDE) reads `.agents/mcp_config.json` in a workspace and `~/.gemini/config/mcp_config.json` globally — its own `mcpServers` dialect (`disabled: true` for dormant, no `enabled`/`description`/`type`, no legacy SSE). `harness mcp sync` regenerates the workspace file from `.mcp.json` and merges user scope into the global file (ledger-backed, foreign rows preserved). User-scope skills reach it through `~/.gemini/config/skills.json`, which the manager keeps listing `~/.agents/skills`; project-scope skills load natively from `.agents/skills`. Antigravity's workspace trust prompt stays a user decision; the manager never writes it.
    - **Freebuff MCP is not `.mcp.json`**: it reads `.agents/mcp.json` (project → parent → `~/.agents/mcp.json`, later overrides), which is why `.agents/mcp.json` must stay in lockstep with the hub. A repository `.agents` holding `mcp.json` or executable `.ts` agents is trust-gated by the harness (skipped in non-interactive runs unless `CODEBUFF_TRUST_AGENT_DIRS=1`); `harness` never grants that trust. Markdown `.agents/agents/*.md` is not a Freebuff agent registry — local agents are executable TypeScript modules. `harness doctor` reports an untrusted, trust-gated `.agents` directory; it never writes `trusted-agent-dirs.json`.
 2. **Layer 2: Instruction Protocol (`AGENTS.md`)**:
    - `AGENTS.md` acts as universal law across harnesses, directing agents to follow `harness-protocol` and use `harness` CLI instead of creating arbitrary directories.
