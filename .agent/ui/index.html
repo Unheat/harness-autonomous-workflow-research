@@ -356,6 +356,7 @@
     .badge-local { background: rgba(59, 130, 246, 0.15); color: #60a5fa; }
     .badge-global { background: var(--purple-dim); color: var(--purple); }
     .badge-catalog { background: rgba(136, 141, 150, 0.15); color: var(--text-muted); }
+    .badge-warn { background: rgba(245, 158, 11, 0.15); color: #f59e0b; }
     .badge-shield { cursor: pointer; transition: transform 0.1s ease; }
     .badge-shield:hover { transform: scale(1.05); }
 
@@ -573,6 +574,7 @@
         <input type="text" id="mcp-search" placeholder="Filter MCP servers..." oninput="filterMcps()" style="flex: 1;">
         <button class="btn-sort" id="sort-mcps-btn" onclick="toggleSort('mcps')" title="Sort alphabetically by name">A-Z</button>
       </div>
+      <div class="mcp-scope-note" id="mcp-dsh-note" style="font-size: 0.72rem; color: var(--text-muted); padding: 0 14px 8px; line-height: 1.5;">DeepSeek Harness reads user scope only.</div>
       <ul class="item-list" id="mcp-list">
         <!-- Rendered via JS -->
       </ul>
@@ -780,10 +782,13 @@
           isDormant: s.isDormant,
           isLink: s.isLink,
           inCatalog: !!s.inCatalog,
-          description: s.description || ""
+          needsMigration: !!s.needsMigration,
+          description: s.description || "",
+          loadability: s.loadability || null
         }));
 
         state.globalMcps = data.mcps.global || {};
+        state.mcpsDsh = data.mcps.dsh || null;
 
         state.mcps = (data.mcps.effective || []).map(eff => ({
           name: eff.name,
@@ -838,6 +843,25 @@
       if (type === 'skills') renderSkills();
       else if (type === 'mcps') renderMcps();
       else if (type === 'subagents') renderSubagents();
+    }
+
+    function escapeAttr(value) {
+      return String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    /**
+     * A green toggle means "active in the manager", not "every harness loads it".
+     * DSH silently drops a non-kebab `name`, and no harness can load a malformed SKILL.md;
+     * surface why on the row instead of showing a healthy toggle for a dead skill.
+     */
+    function loadabilityBadge(skill) {
+      const loadability = skill.loadability;
+      if (!loadability) return "";
+      const notes = [];
+      if (!loadability.loadable) notes.push(loadability.reason || "no harness can load this skill");
+      for (const warning of (loadability.warnings || [])) notes.push(warning);
+      if (notes.length === 0) return "";
+      return `<span class="badge" style="background: var(--warning-dim); color: var(--warning); border: 1px solid var(--warning);" title="${escapeAttr(notes.join(" \u00b7 "))}">\u26a0 Portability</span>`;
     }
 
     function renderSkills() {
@@ -905,7 +929,7 @@
 
           li.innerHTML = `
             <div class="item-info">
-              <div class="item-name">${s.name} ${badges.join(" ")}</div>
+              <div class="item-name">${s.name} ${badges.join(" ")} ${loadabilityBadge(s)}</div>
               <div class="item-meta">${meta}</div>
             </div>
             <div class="row-actions">
@@ -923,16 +947,20 @@
           const globalBadge = s.isGlobalActive
             ? `<span class="badge badge-global">Global Active</span>`
             : `<span class="badge badge-catalog">Global Inactive</span>`;
+          const migrationBadge = s.needsMigration
+            ? `<span class="badge badge-warn" title="A hand-made folder outside the catalog. The manager cannot switch it off until it is migrated.">Migrate required</span>`
+            : "";
 
           const meta = s.description || (s.isGlobalActive ? "Active globally across all agent sessions" : "Available in central catalog");
 
           li.innerHTML = `
             <div class="item-info">
-              <div class="item-name">${s.name} ${globalBadge}</div>
+              <div class="item-name">${s.name} ${globalBadge} ${migrationBadge} ${loadabilityBadge(s)}</div>
               <div class="item-meta">${meta}</div>
             </div>
             <div class="row-actions">
               <button class="icon-btn" onclick="openConfigModal('skill', '${s.name}')" title="Edit SKILL.md">📝</button>
+              ${s.needsMigration ? `<button class="icon-btn" onclick="migrateGlobalSkill('${s.name}')" title="Move this hand-made folder into the catalog (content preserved)">📦</button>` : ""}
               <button class="icon-btn icon-btn-danger" onclick="deleteSkillPrompt('${s.name}')" title="Permanently delete skill">🗑️</button>
               <label class="switch switch-purple">
                 <input type="checkbox" ${s.isGlobalActive ? "checked" : ""} onchange="toggleSkillGlobal('${s.name}', this.checked)">
@@ -950,6 +978,22 @@
       const q = document.getElementById("mcp-search").value.trim();
       const list = document.getElementById("mcp-list");
       list.innerHTML = "";
+
+      // "What the manager shows" must name what the harness actually loads. DSH reads one
+      // machine-wide profile, so workspace-only servers never reach it and foreign rows are
+      // surfaced instead of being silently adopted or pruned.
+      const dsh = state.mcpsDsh;
+      const note = document.getElementById("mcp-dsh-note");
+      if (note) {
+        if (!dsh) {
+          note.textContent = "DeepSeek Harness reads user scope only.";
+        } else {
+          const parts = [`DSH loads: ${dsh.projected.length ? dsh.projected.join(", ") : "nothing"}`];
+          if (dsh.unmanaged.length) parts.push(`⚠️ not managed here: ${dsh.unmanaged.join(", ")}`);
+          if (dsh.missing.length) parts.push(`⚠️ missing from profile: ${dsh.missing.join(", ")}`);
+          note.textContent = parts.join(" · ");
+        }
+      }
 
       let listData = [...state.mcps];
 
@@ -1340,10 +1384,32 @@
           body: JSON.stringify({ name, enable })
         });
         const result = await res.json();
+        if (!enable && result.requiresMigration) {
+          if (confirm(`${result.message}\n\nMigrate "${name}" into the catalog now? Its content is preserved there and it stops loading globally.`)) {
+            await migrateGlobalSkill(name);
+            return;
+          }
+        }
         showToast(result.message || (enable ? `Enabled global skill: ${name}` : `Disabled global skill: ${name}`));
         await loadStatus();
       } catch (err) {
         showToast("Error toggling global skill");
+      }
+    }
+
+    async function migrateGlobalSkill(name) {
+      try {
+        lastDataString = "";
+        const res = await fetch("/api/skill/global-adopt", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name })
+        });
+        const result = await res.json();
+        showToast(result.message || `Migrated ${name} into the catalog`);
+        await loadStatus();
+      } catch (err) {
+        showToast("Error migrating global skill");
       }
     }
 

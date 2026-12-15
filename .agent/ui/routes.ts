@@ -1,14 +1,16 @@
 import type http from 'node:http';
 import { parseJsonBody, sendJson } from './server-helpers';
 import { handleSkillTransferRoute } from './routes-skill-transfer';
-import { addSkill, removeSkill, enableGlobalSkill, disableGlobalSkill, deleteSkillPermanent, getEffectiveSkillsList, isSkillActiveGlobally } from '../src/services/skill-service';
+import { addSkill, removeSkill, enableGlobalSkill, disableGlobalSkill, adoptGlobalSkill, deleteSkillPermanent, getEffectiveSkillsList, isSkillActiveGlobally } from '../src/services/skill-service';
 import { listLocalMcps, enableMcp, disableMcp, removeMcp } from '../src/mcp';
 import { listGlobalMcps, enableGlobalMcp, disableGlobalMcp, removeGlobalMcp, getEffectiveMcpList } from '../src/mcp-global';
+import { inspectDshProfileMcps } from '../src/mcp-dsh';
 import { getCatalogSkills, getCatalogMcps } from '../src/catalog';
 import { listAllSubagents } from '../src/subagents';
 import { toggleSubagentTokenShield, deleteSubagentFile, findSubagentPath, toggleSubagentActive } from '../src/services/subagent-service';
 import { readConfigFile, writeConfigFile, type ConfigTarget } from '../src/services/config-service';
 import { auditWorkspace, healWorkspace } from '../src/doctor';
+import { inspectSkillLoadability, resolveSkillDir } from '../src/services/skill-loadability';
 import { describePiTrustGaps } from '../src/services/pi-harness-trust';
 import { TOKENS_PER_SKILL_PREVIEW, TOKENS_PER_MCP_SCHEMA } from '../src/config';
 
@@ -27,6 +29,8 @@ export async function handleApiRoute(
     const globalMcps = await listGlobalMcps();
     const catalogSkills = await getCatalogSkills();
     const catalogMcps = await getCatalogMcps();
+    // DSH loads a machine-wide profile: report what it actually has, not what the store hopes it has.
+    const dshProfileMcps = await inspectDshProfileMcps(undefined, undefined, Object.keys(globalMcps)).catch(() => ({ projected: [], unmanaged: [], missing: [] }));
     const subagents = await listAllSubagents(root);
 
     const activeSkillsCount = effectiveSkills.filter(s => s.effectiveActive).length;
@@ -34,6 +38,17 @@ export async function handleApiRoute(
     const estTokens = (activeSkillsCount * TOKENS_PER_SKILL_PREVIEW) + (activeMcpCount * TOKENS_PER_MCP_SCHEMA);
     const blockedSkills = Math.max(0, catalogSkills.length - activeSkillsCount);
     const savedTokens = blockedSkills * TOKENS_PER_SKILL_PREVIEW;
+
+    // A green toggle means "active in the manager", not "every harness loads it": DSH silently
+    // drops a non-kebab `name`, and a malformed SKILL.md is unloadable everywhere. Report both
+    // next to the row so the dashboard never shows more than the harnesses actually load.
+    const skillsWithLoadability = effectiveSkills.map((skill) => {
+      const skillDir = resolveSkillDir(skill.name, root);
+      const loadability = skillDir
+        ? inspectSkillLoadability(skillDir)
+        : { loadable: false, reason: 'skill folder not found', warnings: [] as string[] };
+      return { ...skill, loadability };
+    });
 
     sendJson(res, 200, {
       workspace: { name, path: root },
@@ -45,8 +60,8 @@ export async function handleApiRoute(
         total_catalog_skills: catalogSkills.length,
         total_catalog_mcps: Object.keys(catalogMcps).length
       },
-      skills: { effective: effectiveSkills },
-      mcps: { effective: effectiveMcps, local: localMcps, global: globalMcps, catalog: catalogMcps },
+      skills: { effective: skillsWithLoadability },
+      mcps: { effective: effectiveMcps, local: localMcps, global: globalMcps, catalog: catalogMcps, dsh: dshProfileMcps },
       subagents,
       // A green "ACTIVE" toggle is a claim about the workspace, not about every harness. pi-family
       // harnesses silently drop these resources until the project is trusted; surface that here so
@@ -74,6 +89,13 @@ export async function handleApiRoute(
   if (req.method === 'POST' && pathname === '/api/skill/global-toggle') {
     const body = await parseJsonBody(req);
     const result = body.enable ? await enableGlobalSkill(body.name, root) : await disableGlobalSkill(body.name);
+    sendJson(res, 200, result);
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/skill/global-adopt') {
+    const body = await parseJsonBody(req);
+    const result = await adoptGlobalSkill(body.name);
     sendJson(res, 200, result);
     return true;
   }
