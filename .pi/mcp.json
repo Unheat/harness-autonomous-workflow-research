@@ -38,6 +38,13 @@
       "args": [],
       "exposure": "direct",
       "enabled": false
+    },
+    "hyperresearch": {
+      "command": "/Users/dangtruongan/.local/bin/hyperresearch",
+      "args": [
+        "mcp"
+      ],
+      "exposure": "direct"
     }
   }
 }
