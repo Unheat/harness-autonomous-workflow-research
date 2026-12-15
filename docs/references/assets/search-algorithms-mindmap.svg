@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="1210" viewBox="0 0 1560 1210" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif">
+<rect width="1560" height="1210" fill="#0f1115"/>
+<path d="M 560 112 C 620 112 640 61 684 61" fill="none" stroke="#8b5cf6" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="61" r="3" fill="#8b5cf6"/>
+<text x="700" y="60" fill="#e8eaed" font-size="13.5">Substring / glob</text>
+<text x="700" y="74" fill="#8b909a" font-size="11">literal scan, no index</text>
+<path d="M 560 112 C 620 112 640 95 684 95" fill="none" stroke="#8b5cf6" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="95" r="3" fill="#8b5cf6"/>
+<text x="700" y="94" fill="#e8eaed" font-size="13.5">Regex (RE2 / NFA)</text>
+<text x="700" y="108" fill="#8b909a" font-size="11">bounded state machine, O(n·m)</text>
+<path d="M 560 112 C 620 112 640 129 684 129" fill="none" stroke="#8b5cf6" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="129" r="3" fill="#8b5cf6"/>
+<text x="700" y="128" fill="#e8eaed" font-size="13.5">Edit distance (Levenshtein)</text>
+<text x="700" y="142" fill="#8b909a" font-size="11">typo tolerance, O(n·m) DP</text>
+<path d="M 560 112 C 620 112 640 163 684 163" fill="none" stroke="#8b5cf6" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="163" r="3" fill="#8b5cf6"/>
+<text x="700" y="162" fill="#e8eaed" font-size="13.5">Trigram / fuzzy (Jaccard)</text>
+<text x="700" y="176" fill="#8b909a" font-size="11">set overlap of 3-char shingles</text>
+<path d="M 560 299 C 620 299 640 197 684 197" fill="none" stroke="#0891b2" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="197" r="3" fill="#0891b2"/>
+<text x="700" y="196" fill="#e8eaed" font-size="13.5">Boolean retrieval</text>
+<text x="700" y="210" fill="#8b909a" font-size="11">AND / OR / NOT over posting lists</text>
+<path d="M 560 299 C 620 299 640 231 684 231" fill="none" stroke="#0891b2" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="231" r="3" fill="#0891b2"/>
+<text x="700" y="230" fill="#e8eaed" font-size="13.5">Inverted index</text>
+<text x="700" y="244" fill="#8b909a" font-size="11">term → sorted doc ids</text>
+<path d="M 560 299 C 620 299 640 265 684 265" fill="none" stroke="#0891b2" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="265" r="3" fill="#0891b2"/>
+<text x="700" y="264" fill="#e8eaed" font-size="13.5">TF-IDF</text>
+<text x="700" y="278" fill="#8b909a" font-size="11">tf · log(N/df)</text>
+<path d="M 560 299 C 620 299 640 299 684 299" fill="none" stroke="#0891b2" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="299" r="3" fill="#0891b2"/>
+<text x="700" y="298" fill="#e8eaed" font-size="13.5">BM25</text>
+<text x="700" y="312" fill="#8b909a" font-size="11">IDF + tf saturation + length norm</text>
+<path d="M 560 299 C 620 299 640 333 684 333" fill="none" stroke="#0891b2" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="333" r="3" fill="#0891b2"/>
+<text x="700" y="332" fill="#e8eaed" font-size="13.5">BM25F</text>
+<text x="700" y="346" fill="#8b909a" font-size="11">per-field weights: name, args, doc</text>
+<path d="M 560 299 C 620 299 640 367 684 367" fill="none" stroke="#0891b2" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="367" r="3" fill="#0891b2"/>
+<text x="700" y="366" fill="#e8eaed" font-size="13.5">BM25+ / delta</text>
+<text x="700" y="380" fill="#8b909a" font-size="11">floor on tf so long docs survive</text>
+<path d="M 560 299 C 620 299 640 401 684 401" fill="none" stroke="#0891b2" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="401" r="3" fill="#0891b2"/>
+<text x="700" y="400" fill="#e8eaed" font-size="13.5">Learned sparse (SPLADE)</text>
+<text x="700" y="414" fill="#8b909a" font-size="11">BERT predicts term weights</text>
+<path d="M 560 503 C 620 503 640 435 684 435" fill="none" stroke="#2563eb" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="435" r="3" fill="#2563eb"/>
+<text x="700" y="434" fill="#e8eaed" font-size="13.5">Embedding (bi-encoder)</text>
+<text x="700" y="448" fill="#8b909a" font-size="11">text → float vector, fixed dim</text>
+<path d="M 560 503 C 620 503 640 469 684 469" fill="none" stroke="#2563eb" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="469" r="3" fill="#2563eb"/>
+<text x="700" y="468" fill="#e8eaed" font-size="13.5">Cosine / dot / L2</text>
+<text x="700" y="482" fill="#8b909a" font-size="11">angle vs magnitude</text>
+<path d="M 560 503 C 620 503 640 503 684 503" fill="none" stroke="#2563eb" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="503" r="3" fill="#2563eb"/>
+<text x="700" y="502" fill="#e8eaed" font-size="13.5">Normalization</text>
+<text x="700" y="516" fill="#8b909a" font-size="11">unit vectors make dot = cosine</text>
+<path d="M 560 503 C 620 503 640 537 684 537" fill="none" stroke="#2563eb" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="537" r="3" fill="#2563eb"/>
+<text x="700" y="536" fill="#e8eaed" font-size="13.5">Query instruction</text>
+<text x="700" y="550" fill="#8b909a" font-size="11">task prefix tuned per model</text>
+<path d="M 560 503 C 620 503 640 571 684 571" fill="none" stroke="#2563eb" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="571" r="3" fill="#2563eb"/>
+<text x="700" y="570" fill="#e8eaed" font-size="13.5">Dense recall</text>
+<text x="700" y="584" fill="#8b909a" font-size="11">paraphrase, synonym, intent</text>
+<path d="M 560 690 C 620 690 640 605 684 605" fill="none" stroke="#c026d3" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="605" r="3" fill="#c026d3"/>
+<text x="700" y="604" fill="#e8eaed" font-size="13.5">Brute force (flat)</text>
+<text x="700" y="618" fill="#8b909a" font-size="11">exact, O(N·d), fine ≤ 10⁴</text>
+<path d="M 560 690 C 620 690 640 639 684 639" fill="none" stroke="#c026d3" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="639" r="3" fill="#c026d3"/>
+<text x="700" y="638" fill="#e8eaed" font-size="13.5">LSH</text>
+<text x="700" y="652" fill="#8b909a" font-size="11">random hyperplanes, hash buckets</text>
+<path d="M 560 690 C 620 690 640 673 684 673" fill="none" stroke="#c026d3" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="673" r="3" fill="#c026d3"/>
+<text x="700" y="672" fill="#e8eaed" font-size="13.5">IVF</text>
+<text x="700" y="686" fill="#8b909a" font-size="11">k-means cells, probe nprobe</text>
+<path d="M 560 690 C 620 690 640 707 684 707" fill="none" stroke="#c026d3" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="707" r="3" fill="#c026d3"/>
+<text x="700" y="706" fill="#e8eaed" font-size="13.5">PQ / OPQ</text>
+<text x="700" y="720" fill="#8b909a" font-size="11">compress dims into 8-bit codes</text>
+<path d="M 560 690 C 620 690 640 741 684 741" fill="none" stroke="#c026d3" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="741" r="3" fill="#c026d3"/>
+<text x="700" y="740" fill="#e8eaed" font-size="13.5">HNSW</text>
+<text x="700" y="754" fill="#8b909a" font-size="11">layered graph, efSearch knob</text>
+<path d="M 560 690 C 620 690 640 775 684 775" fill="none" stroke="#c026d3" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="775" r="3" fill="#c026d3"/>
+<text x="700" y="774" fill="#e8eaed" font-size="13.5">FAISS / ScaNN / Qdrant</text>
+<text x="700" y="788" fill="#8b909a" font-size="11">libraries, not algorithms</text>
+<path d="M 560 894 C 620 894 640 809 684 809" fill="none" stroke="#ea580c" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="809" r="3" fill="#ea580c"/>
+<text x="700" y="808" fill="#e8eaed" font-size="13.5">Weighted score fusion</text>
+<text x="700" y="822" fill="#8b909a" font-size="11">min-max then blend</text>
+<path d="M 560 894 C 620 894 640 843 684 843" fill="none" stroke="#ea580c" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="843" r="3" fill="#ea580c"/>
+<text x="700" y="842" fill="#e8eaed" font-size="13.5">RRF</text>
+<text x="700" y="856" fill="#8b909a" font-size="11">1/(k+rank), scale-free</text>
+<path d="M 560 894 C 620 894 640 877 684 877" fill="none" stroke="#ea580c" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="877" r="3" fill="#ea580c"/>
+<text x="700" y="876" fill="#e8eaed" font-size="13.5">Cross-encoder rerank</text>
+<text x="700" y="890" fill="#8b909a" font-size="11">BERT(q⊕d), top-50 only</text>
+<path d="M 560 894 C 620 894 640 911 684 911" fill="none" stroke="#ea580c" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="911" r="3" fill="#ea580c"/>
+<text x="700" y="910" fill="#e8eaed" font-size="13.5">LLM rerank</text>
+<text x="700" y="924" fill="#8b909a" font-size="11">listwise, expensive</text>
+<path d="M 560 894 C 620 894 640 945 684 945" fill="none" stroke="#ea580c" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="945" r="3" fill="#ea580c"/>
+<text x="700" y="944" fill="#e8eaed" font-size="13.5">MMR diversity</text>
+<text x="700" y="958" fill="#8b909a" font-size="11">penalise near-duplicates</text>
+<path d="M 560 894 C 620 894 640 979 684 979" fill="none" stroke="#ea580c" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="979" r="3" fill="#ea580c"/>
+<text x="700" y="978" fill="#e8eaed" font-size="13.5">Confidence / abstain</text>
+<text x="700" y="992" fill="#8b909a" font-size="11">threshold, else say no match</text>
+<path d="M 560 1081 C 620 1081 640 1013 684 1013" fill="none" stroke="#16a34a" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="1013" r="3" fill="#16a34a"/>
+<text x="700" y="1012" fill="#e8eaed" font-size="13.5">Filters / field index</text>
+<text x="700" y="1026" fill="#8b909a" font-size="11">scope, server, type</text>
+<path d="M 560 1081 C 620 1081 640 1047 684 1047" fill="none" stroke="#16a34a" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="1047" r="3" fill="#16a34a"/>
+<text x="700" y="1046" fill="#e8eaed" font-size="13.5">Suffix array / FM-index</text>
+<text x="700" y="1060" fill="#8b909a" font-size="11">substring in O(m)</text>
+<path d="M 560 1081 C 620 1081 640 1081 684 1081" fill="none" stroke="#16a34a" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="1081" r="3" fill="#16a34a"/>
+<text x="700" y="1080" fill="#e8eaed" font-size="13.5">Graph / entity index</text>
+<text x="700" y="1094" fill="#8b909a" font-size="11">wikilinks, symbols, imports</text>
+<path d="M 560 1081 C 620 1081 640 1115 684 1115" fill="none" stroke="#16a34a" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="1115" r="3" fill="#16a34a"/>
+<text x="700" y="1114" fill="#e8eaed" font-size="13.5">Query expansion / HyDE</text>
+<text x="700" y="1128" fill="#8b909a" font-size="11">rewrite or fake answer first</text>
+<path d="M 560 1081 C 620 1081 640 1149 684 1149" fill="none" stroke="#16a34a" stroke-opacity="0.35" stroke-width="1.2"/>
+<circle cx="690" cy="1149" r="3" fill="#16a34a"/>
+<text x="700" y="1148" fill="#e8eaed" font-size="13.5">Evaluation</text>
+<text x="700" y="1162" fill="#8b909a" font-size="11">recall@k, MRR, nDCG, p95</text>
+<path d="M 262 605 C 300 605 300 112 336 112" fill="none" stroke="#8b5cf6" stroke-opacity="0.55" stroke-width="1.8"/>
+<rect x="336" y="97" width="228" height="30" rx="15" fill="#8b5cf6" fill-opacity="0.14" stroke="#8b5cf6" stroke-opacity="0.75"/>
+<text x="450" y="117" fill="#8b5cf6" font-size="13.5" font-weight="600" text-anchor="middle">A · Exact &amp; pattern</text>
+<path d="M 262 605 C 300 605 300 299 336 299" fill="none" stroke="#0891b2" stroke-opacity="0.55" stroke-width="1.8"/>
+<rect x="336" y="284" width="228" height="30" rx="15" fill="#0891b2" fill-opacity="0.14" stroke="#0891b2" stroke-opacity="0.75"/>
+<text x="450" y="304" fill="#0891b2" font-size="13.5" font-weight="600" text-anchor="middle">B · Lexical scoring</text>
+<path d="M 262 605 C 300 605 300 503 336 503" fill="none" stroke="#2563eb" stroke-opacity="0.55" stroke-width="1.8"/>
+<rect x="336" y="488" width="228" height="30" rx="15" fill="#2563eb" fill-opacity="0.14" stroke="#2563eb" stroke-opacity="0.75"/>
+<text x="450" y="508" fill="#2563eb" font-size="13.5" font-weight="600" text-anchor="middle">C · Vector / semantic</text>
+<path d="M 262 605 C 300 605 300 690 336 690" fill="none" stroke="#c026d3" stroke-opacity="0.55" stroke-width="1.8"/>
+<rect x="336" y="675" width="228" height="30" rx="15" fill="#c026d3" fill-opacity="0.14" stroke="#c026d3" stroke-opacity="0.75"/>
+<text x="450" y="695" fill="#c026d3" font-size="13.5" font-weight="600" text-anchor="middle">D · ANN index</text>
+<path d="M 262 605 C 300 605 300 894 336 894" fill="none" stroke="#ea580c" stroke-opacity="0.55" stroke-width="1.8"/>
+<rect x="336" y="879" width="228" height="30" rx="15" fill="#ea580c" fill-opacity="0.14" stroke="#ea580c" stroke-opacity="0.75"/>
+<text x="450" y="899" fill="#ea580c" font-size="13.5" font-weight="600" text-anchor="middle">E · Fusion &amp; rerank</text>
+<path d="M 262 605 C 300 605 300 1081 336 1081" fill="none" stroke="#16a34a" stroke-opacity="0.55" stroke-width="1.8"/>
+<rect x="336" y="1066" width="228" height="30" rx="15" fill="#16a34a" fill-opacity="0.14" stroke="#16a34a" stroke-opacity="0.75"/>
+<text x="450" y="1086" fill="#16a34a" font-size="13.5" font-weight="600" text-anchor="middle">F · Structure &amp; meta</text>
+<rect x="34" y="571" width="228" height="68" rx="16" fill="#1b1f27" stroke="#4b5563"/>
+<text x="148" y="597" fill="#f3f4f6" font-size="17" font-weight="700" text-anchor="middle">Search &amp; Ranking</text>
+<text x="148" y="619" fill="#9aa1ac" font-size="11.5" text-anchor="middle">6 families · 33 techniques</text>
+</svg>

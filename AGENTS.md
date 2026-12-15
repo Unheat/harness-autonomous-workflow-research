@@ -73,7 +73,8 @@ The developer of this project is a beginner learning full-stack, web extension, 
   lane dispatch, evidence gates, merge/fan-in, memory, human authority, portability — not by how neatly they
   organize skills or MCPs. The outer layer has no spec yet (`014` defers it; `008` fixes only the vocabulary);
   when one is written it is the next free number under `specs/`, and
-  `scratch/outer-layer-vs-mausbot-grokbot-antigravity.md` §12 is the current capability baseline.
+  `docs/research/2026-11-23-outer-layer-vs-mausbot-grokbot-antigravity.md` (capability matrix §3,
+  missing pieces §5) is the current capability baseline.
 
 - **Karpathy Principles (Core Invariants)**:
   - **Think Before Coding**: Don't assume. Don't hide confusion. Surface tradeoffs. If multiple interpretations exist, present them rather than picking silently. If something is unclear, stop, name what is confusing, and ask. Never use silent workarounds or fake solutions to look correct.
@@ -110,6 +111,10 @@ To keep context windows clean, detailed rules and specifications are loaded on d
   new resource kind or arguing about where something belongs.
 - **Compound Memory**:
   Check `docs/solutions/` for known pitfalls before planning; record verified root-cause fixes upon resolving non-trivial bugs.
+- **Research Notes**:
+  Durable findings live in `docs/research/YYYY-MM-DD-<topic>.md`: one question per note, with
+  date, question, status, TL;DR, evidence and sources. Keep the index in `docs/research/README.md`.
+  `scratch/` is raw work-in-progress only; promote stable notes to `docs/research/`.
 
 ---
 

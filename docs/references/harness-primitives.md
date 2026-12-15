@@ -208,7 +208,8 @@ Same declaration, different carrier. Every cell in this matrix is one of:
 | Codex | link `.codex/skills` | **projection** `.codex/agents/*.toml` | `~/.codex/config.toml` |
 | OpenCode | link `.opencode/skills` | link `.opencode/agents` | `~/.config/opencode/opencode.json` |
 | ZCode | **native** `.agents/skills` | link `.zcode/agents` | `~/.zcode/cli/config.json` |
-| DSH | link `.dsh/skills` | plugin-read, `$DSH_HOME/agents` only | **projection** `cordis.patch.yml` |
+| Freebuff | **native** `.agents/skills` (+ `.claude/skills`; `.freebuff/skills` is not in the bundled resolver); Desktop indexes only real folders, never symlinked skills | **Markdown unsupported**; local agents are executable `.agents/*.ts` modules | **native** `.agents/mcp.json` (project → parent → `~/.agents/mcp.json`; repo `.agents` trust-gated) |
+| DSH | link `.dsh/skills` (also native `.agents/skills`; `name` must be kebab-case `/^[a-z0-9]+(?:-[a-z0-9]+)*$/`, otherwise it logs `invalid skill name` and drops it) | plugin-read, `$DSH_HOME/agents` only | **projection** `cordis.patch.yml` |
 | pi / pi-like | **native** `.agents/skills` | **no registry**; host-level child tasks only | **projection** `.pi/mcp.json` + `<agentDir>/mcp.json` |
 
 Three invariants that fall out of it:

@@ -1,0 +1,20 @@
+# Research Notes
+
+Durable research findings for this repository.
+
+## Rules
+
+- One note per research question. Path: `docs/research/YYYY-MM-DD-<topic>.md`.
+- Every note starts with: **Research date**, **Question**, **Status** (`verified` / `partial` / `open`), **TL;DR**.
+- Separate what the source states from what we infer. Mark unverified claims as open questions.
+- List primary sources at the end with the date they were accessed.
+- `scratch/` is raw work-in-progress only. Move a note here when the findings are stable.
+- Add every new note to the index below.
+
+## Index
+
+| Date | Note | Question | Status |
+|---|---|---|---|
+| 2026-11-23 | [Outer layer vs. MausBot / Grok Bot / Antigravity](./2026-11-23-outer-layer-vs-mausbot-grokbot-antigravity.md) | Do these products solve our outer layer? What is missing? | verified |
+| 2026-12-02 | [100x-engineer-skill vs. our pipeline](./2026-12-02-100x-engineer-skill-vs-our-pipeline.md) | Where does 100x sit against our inner and outer loops? | verified |
+| 2026-12-15 | [Agent hierarchy and parallel fan-out](./2026-12-15-agent-hierarchy-and-parallel-fanout.md) | Do Claude Duet, MausBot and Antigravity have bot → subagent hierarchies? How does depth and parallel spawn work? | partial (Antigravity concurrency numbers not published) |
