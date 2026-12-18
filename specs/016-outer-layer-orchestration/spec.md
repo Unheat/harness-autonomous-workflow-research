@@ -1,0 +1,168 @@
+# Feature Specification: Outer-Layer Orchestration
+
+**Feature Branch**: `016-outer-layer-orchestration`
+**Created**: 2026-12-18
+**Status**: Planned (not implemented)
+**Input**: "The main thing about this repo is system thinking and dispatch task. How to make an orchestrator
+intelligent enough, like a CEO, to know what to spawn and how to divide tasks, and auto-spawn workflows that
+are hard to be broken?" Built on spec 008 vocabulary (`orchestrate`, worker, lane, helper, gate, brief,
+escalate) and the research notes of 2026-11-23, 2026-12-15 and 2026-12-18.
+
+## Problem
+
+The inner loop exists (`swe-workflow`) and the domain contracts exist (`packages/adaptive-workflow`).
+The outer loop does not. Nothing turns a goal into a validated task graph, picks the right workflow per
+task, dispatches lanes, gates results and integrates them in order. This loop is the core product.
+The resource manager, the SWE workflow and helpers only support it.
+
+Fleet products (Kiro Crew, Grok Bot, Antigravity, MausBot) ship execution and transport. They leave scope,
+acceptance and proof to the model. We keep the governance part; we do not rebuild their UI or scheduler.
+
+## The orchestrator is three layers, not one prompt
+
+A "CEO prompt" is not enough. Dispatch has two sources of intelligence and one extension point:
+
+| Layer | What it is | Who owns it |
+|---|---|---|
+| **Planner** (model) | Proposes the goal contract, gap list, task graph, profile per task and briefs | Any capable model; swappable |
+| **Rails** (deterministic code) | Validates and pins the plan, computes order, enforces leases, state machine, budgets, staleness, gates, escalation | The runtime; a model cannot bypass it |
+| **Worker profiles** (plug-in) | Bind a task kind to an inner workflow + acceptance policy + gates + helpers | Repo-owned, versioned, hash-pinned |
+
+`orchestrate <goal>` repeats one loop until the goal contract is met, a stop condition is hit, or the
+run escalates:
+
+```text
+intake -> goal contract (human-approved, pinned)
+  -> survey (repo + memory + tests) -> evidence-backed gap list
+  -> decompose -> task graph + leases + profile per task
+  -> validate (deterministic) -> schedule ready lanes (disjoint leases, budget)
+  -> dispatch worker per lane in its worktree -> gates -> hash-pinned evidence
+  -> fan in in graph order -> integration check on main -> reassess gaps
+  -> repeat | stop | escalate
+```
+
+Why this is hard to break: the model may only *propose*. Pinning, ordering, lease checks, staleness,
+gate ownership, merge order and escalation are computed by code. The inner workflow never decides scope
+or merge, and the planner never contains SWE logic. Adding a kind of work means adding a profile,
+not editing the orchestrator.
+
+## User Stories
+
+### US1 - Goal becomes a pinned, validated contract (P1)
+1. Given a vague goal, when `orchestrate <goal>` starts, then a draft goal contract is emitted: goal,
+   non-goals, acceptance criteria, verification commands, allowed paths, stop conditions, budget, base SHA.
+2. Given the draft without human approval, no worker lane starts.
+3. Given approval, the contract is pinned by content hash. Later edits are rejected unless a human
+   approves a new version.
+4. Given a narrow task, the run uses one lane and one worker, with no milestone ceremony.
+
+### US2 - The plan is a validated task graph, not prose (P1)
+1. Planning produces nodes that each carry: task kind, worker profile, dependencies, file lease,
+   acceptance criteria, verification commands, stop condition, done condition.
+2. Before dispatch, validation rejects cycles, nodes without profile/lease/done condition, and
+   dependencies with overlapping leases. Fix and re-plan; never dispatch an invalid graph.
+3. Ready nodes with disjoint leases run in parallel up to the concurrency budget (default 2).
+   Overlapping leases serialize in graph order.
+4. A node that depends on unmerged work stays `blocked`. Stacking is allowed only under the policy in
+   `docs/research/2026-12-18-outer-layer-branch-stack-delegation-policy.md` (linear, real dependency,
+   parent gated, within depth cap).
+
+### US3 - Auto-spawn the right inner workflow for each task (P1)
+1. The orchestrator selects the worker profile for the task kind (`bug`, `feature`, `refactor`, `docs`,
+   `research`; `swe-workflow` is the first profile) and pins its content hash for the run.
+2. Each lane starts in a fresh worktree and branch. The worker gets only a self-contained brief and
+   profile references, and runs that inner workflow inside the lane.
+3. No registered profile for a task kind -> the planner proposes one or escalates. It never improvises
+   an unreviewed workflow.
+4. Changing a profile affects later runs only; in-flight runs stay on their pinned hash.
+
+### US4 - Gates and evidence that model output cannot weaken (P1)
+1. Every verdict binds command + exit code + SHA-256 of each input. A changed head or base makes the
+   evidence stale; the gate re-runs.
+2. Goal contract, acceptance criteria, rubrics, profiles and policy live outside worker write scope.
+   A worker that edits them fails its lane.
+3. Verifier is not the author: fresh context, independent actor, a different model where available;
+   held-out checks and the non-mutation witness where the harness cannot block writes (spec 014).
+4. Retry cap reached, worker `BLOCKED`, scope change, protected path or unknown case -> lane state
+   `awaiting_human` with a concrete question, 2-3 options and a recommendation. Keep the worktree,
+   record the answer, resume. Never guess; never stall.
+
+### US5 - Ordered fan-in, integration and reassessment (P1)
+1. Accepted lanes merge in graph order only through repo policy and host gates. The orchestrator
+   requests; it never grants or runs a merge. Phase 1: every merge is human-approved.
+2. After each merge an integration check runs on the new `main`. Failure reopens the owning lane and
+   blocks every dependent lane.
+3. After each milestone the orchestrator compares real state to the goal contract, refreshes the gap
+   list, and rotates planner context with only the pinned contract and progress artifacts.
+4. The run ends when every acceptance criterion is verified, a stop condition triggers, or the budget
+   is spent. The report lists achieved, remaining and waived items, each with evidence.
+
+### US6 - The planner is measured and improves from evidence (P2)
+1. Every run appends an event log (plan revisions, dispatch, verdict, merge, escalate). The `board`
+   and `why` CLI views read only this log.
+2. A backtest replays human-merged PRs from the pre-PR state. The planner gets goal + repo only.
+   Score the goal contract, task split, lease validity and final diff against ground truth. Report
+   false accepts, false rejects and re-plan rate.
+3. No claim that the orchestrator is "smarter" without backtest results over >= 10 frozen cases. Keep
+   a planner/profile change only if the score does not drop.
+4. At run end, verified causes (symptom -> cause -> fix) are written to repo memory; the next survey
+   reads them.
+
+## Requirements
+
+- **FR-001**: Headless entry point `orchestrate <goal>` emits structured events. Harness UI is a thin
+  consumer.
+- **FR-002**: Goal contract schema, content hash, human approval gate and pinning.
+- **FR-003**: Task graph schema and deterministic validator: acyclic, complete fields, lease conflict
+  with a dependency rejected, concurrency budget enforced.
+- **FR-004**: Worker profile registry: versioned, hash-pinned, binds task kind to inner workflow,
+  acceptance policy, gates and helper needs. `swe-workflow` is the first entry, not a hard dependency.
+- **FR-005**: Lane state machine (`blocked`, `ready`, `running`, `gated`, `awaiting_human`,
+  `merge_queued`, `merged`, `cancelled`); one worktree, one branch, one worker; evidence staleness on
+  head or base change.
+- **FR-006**: Brief schema: objective, allowed files (lease), acceptance criteria, verification
+  commands, stop conditions, output format, profile reference.
+- **FR-007**: Gate invariants from spec 014: verifier != author, lease check on touched files, hashed
+  evidence, non-mutation witness, held-out cases, parameter immunity to worker edits.
+- **FR-008**: Fan-in in graph order; integration check after every merge; red `main` blocks all merges;
+  merge only by repo policy and human; the orchestrator has no merge capability.
+- **FR-009**: Escalation as state with a recorded question, options, recommendation and human answer.
+- **FR-010**: Reassessment after each milestone; planner context rotation; stop conditions; final report.
+- **FR-011**: Append-only event log; CLI `board` and `why` built from it only.
+- **FR-012**: Backtest command that replays merged PRs and scores planner and gates.
+- **FR-013**: Harness adapter contract (ACP / JSON / stream-JSON) for headless worker and helper
+  dispatch. The orchestrator core is harness-agnostic. Depth stays orchestrator -> worker -> read-only
+  helper.
+- **FR-014**: Planning model is swappable and recorded in the run; the verifier model is recorded in
+  every verdict.
+
+## Out of Scope
+
+- Rebuilding fleet UI, scheduler dashboard, chat transport or approval panel (use existing tools as a
+  front end, never as the source of truth).
+- Auto-merge by model confidence; approval grants through the orchestrator; worker-editable policy,
+  rubrics or profiles.
+- SWE specifics inside the orchestrator (stay in `swe-workflow` and its profile).
+- Triggers, schedules and webhooks with unbounded queues (later adapter with skip / queue(1) / reject).
+- Recursion deeper than three levels.
+
+## Measurement
+
+- Validator unit tests: cycle, missing field, lease conflict rejected; disjoint ready nodes scheduled;
+  budget respected.
+- State machine tests: evidence stale after head/base change; retry cap enters `awaiting_human`.
+- Gate tests: editing contract/profile/rubric fails the lane; self-verdict rejected; tampered evidence
+  rejected.
+- Stub-profile integration test: DAG where A and B run in parallel and C depends on A; correct worktree
+  isolation, merge order and `main`-red block.
+- Backtest: >= 10 replayed human-merged cases, frozen labels, reports false accepts, false rejects and
+  task-split quality.
+- Portability: one run through two harness adapters produces the same verdicts.
+
+## Open Questions
+
+1. Which two harnesses get headless dispatch adapters first?
+2. How to score task-split quality in the backtest (rubric or ground-truth diff regions)?
+3. Where run state lives (`.workflow/runs/<id>/` in the repo vs manager state); contract and evidence
+   should be in-repo.
+4. Structured gap list vs `docs/gaps.md` (left open by spec 001).

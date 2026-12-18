@@ -71,8 +71,8 @@ The developer of this project is a beginner learning full-stack, web extension, 
   **not** the core, and must not be optimized at the loop's expense.
   Consequence: judge external tools, specs and designs by **outer-loop fit** — intake, gap discovery, task graph,
   lane dispatch, evidence gates, merge/fan-in, memory, human authority, portability — not by how neatly they
-  organize skills or MCPs. The outer layer has no spec yet (`014` defers it; `008` fixes only the vocabulary);
-  when one is written it is the next free number under `specs/`, and
+  organize skills or MCPs.   The outer layer is specified in `specs/016-outer-layer-orchestration/spec.md` (`014` defers it;
+  `008` fixes only the vocabulary), and
   `docs/research/2026-11-23-outer-layer-vs-mausbot-grokbot-antigravity.md` (capability matrix §3,
   missing pieces §5) is the current capability baseline.
 
