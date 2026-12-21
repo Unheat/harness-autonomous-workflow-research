@@ -1,72 +1,125 @@
-"""Prompt wiring checks, not a substitute for real-model judge evals."""
+"""Wiring checks for repo-owned docs and prompt references.
+
+Phrase checks on external prompt text are not behavior tests. These tests check
+that pointers, required files and read-only roles resolve. Judge behavior is
+checked by real-model evals (docs/swe-workflow.md).
+"""
+import re
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILLS = ROOT / ".agents/skills"
+SWE_WORKFLOW_SKILL = ROOT / ".agents/skills/swe-workflow"
+PROMPT_ROOTS = (".agents/", ".agent/", "references/", "docs/", "specs/", "tests/", "eval/")
 
 
-class WorkflowPromptContracts(unittest.TestCase):
-    def text(self, relative):
-        return (ROOT / relative).read_text()
+def read(relative):
+    return (ROOT / relative).read_text()
 
-    def test_main_owns_implementation(self):
-        self.assertIn("Write code and tests yourself", self.text(".agents/skills/swe-workflow/SKILL.md"))
 
-    def test_known_location_direct_path(self):
-        self.assertIn("Known file/symbol", self.text(".agents/skills/swe-workflow/SKILL.md"))
+def frontmatter(text):
+    parts = text.split("---\n", 2)
+    if len(parts) < 3 or parts[0] != "":
+        raise AssertionError("missing frontmatter")
+    fields = {}
+    for line in parts[1].splitlines():
+        if ":" in line and not line.startswith((" ", "\t")):
+            key, value = line.split(":", 1)
+            fields[key.strip()] = value.strip()
+    return fields
 
-    def test_explorer_routing(self):
-        self.assertIn("cross-file", self.text(".agents/skills/swe-workflow/SKILL.md"))
 
-    def test_research_routing(self):
-        self.assertIn("external API", self.text(".agents/skills/swe-workflow/SKILL.md"))
+def expand_braces(token):
+    match = re.search(r"\{([^{}]+)\}", token)
+    if not match:
+        return [token]
+    out = []
+    for option in match.group(1).split(","):
+        out.extend(expand_braces(token[:match.start()] + option + token[match.end():]))
+    return out
 
-    def test_tester_not_mock_only(self):
-        self.assertIn("mock-only", self.text(".agents/skills/swe-workflow/SKILL.md"))
 
-    def test_main_requires_negative_cases(self):
-        self.assertIn("failure/recovery", self.text(".agents/skills/swe-workflow/SKILL.md"))
+def resolve(token):
+    paths = []
+    for expanded in expand_braces(token):
+        base = SWE_WORKFLOW_SKILL if expanded.startswith("references/") else ROOT
+        paths.append(base / expanded)
+    return paths
 
-    def test_consumer_policy_not_hardcoded(self):
-        self.assertIn("project's `AGENTS.md`", self.text(".agents/skills/swe-workflow/SKILL.md"))
 
-    def test_no_fake_red_for_refactor(self):
-        self.assertIn("Refactor", self.text(".agents/skills/f2p-protocol/SKILL.md"))
-        self.assertNotIn("all tasks must adhere", self.text(".agents/skills/f2p-protocol/SKILL.md"))
+class RepoWiring(unittest.TestCase):
+    def test_pointer_paths_exist(self):
+        rows = [line for line in read("AGENTS.md").splitlines() if line.startswith("|")]
+        self.assertGreater(len(rows), 2, "pointer table not found")
+        for row in rows:
+            cells = row.strip("|").split("|")
+            if len(cells) < 2:
+                continue
+            for token in re.findall(r"`([^`]+)`", cells[1]):
+                if "/" not in token:
+                    continue
+                with self.subTest(pointer=token):
+                    for path in resolve(token):
+                        self.assertTrue(path.exists(), f"missing pointer target: {token}")
 
-    def test_plan_feature_not_forced_bug_cause(self):
-        self.assertIn("feature", self.text(".agents/skills/judge-plan/rubric.md"))
-        self.assertIn("characterization", self.text(".agents/skills/judge-plan/rubric.md"))
+    def test_workflow_assets_exist(self):
+        text = read("docs/swe-workflow.md")
+        start = text.index("## Workspace assets")
+        end = text.find("\n## ", start + 1)
+        body = text[start:] if end == -1 else text[start:end]
+        tokens = re.findall(r"`([^`]+)`", body)
+        paths = [token for token in tokens if "/" in token]
+        self.assertTrue(paths, "no asset paths found")
+        for token in paths:
+            with self.subTest(asset=token):
+                for path in resolve(token):
+                    self.assertTrue(path.exists(), f"missing asset: {token}")
 
-    def test_pr_semantic_correctness(self):
-        self.assertIn("behavior-correctness", self.text(".agents/skills/judge-pr/rubric.md"))
+    def test_workflow_doc_sections_have_content(self):
+        text = read("docs/swe-workflow.md")
+        for heading in ("Workflow Routing", "Judge Evals", "Product vs. Development"):
+            with self.subTest(heading=heading):
+                marker = f"## {heading}"
+                self.assertIn(marker, text)
+                start = text.index(marker) + len(marker)
+                end = text.find("\n## ", start)
+                body = text[start:] if end == -1 else text[start:end]
+                self.assertTrue(body.strip(), f"empty section: {heading}")
 
-    def test_legitimate_logs_not_blanket_banned(self):
-        self.assertIn("legitimate", self.text(".agents/skills/judge-pr/rubric.md"))
+    def test_agent_prompt_references_exist(self):
+        for prompt in sorted((ROOT / ".agent/agents").glob("*.md")):
+            text = prompt.read_text()
+            for token in re.findall(r"`([^`\n]+)`", text):
+                if not token.startswith(PROMPT_ROOTS):
+                    continue
+                with self.subTest(prompt=prompt.name, reference=token):
+                    for path in resolve(token):
+                        self.assertTrue(path.exists(), f"missing reference: {token}")
 
-    def test_judges_use_canonical_skill(self):
+    def test_judge_agents_are_read_only(self):
         for name in ("judge-plan", "judge-pr"):
             with self.subTest(name=name):
-                prompt = self.text(f".agent/agents/{name}.md")
-                self.assertIn(f".agents/skills/{name}/SKILL.md", prompt)
-                self.assertNotIn("1-turn", prompt)
-                self.assertNotIn("exactly 1 turn", prompt)
+                meta = frontmatter(read(f".agent/agents/{name}.md"))
+                self.assertEqual(meta.get("name"), name)
+                tools = {tool.strip() for tool in meta.get("tools", "").split(",")}
+                self.assertFalse(tools & {"Edit", "Write", "Agent", "Skill"})
+                denied = {tool.strip() for tool in meta.get("disallowedTools", "").split(",")}
+                self.assertTrue({"Edit", "Write", "Agent"} <= denied)
 
-    def test_compatibility_worker_is_leaf(self):
-        prompt = self.text(".agent/agents/sdd-worker.md")
-        self.assertIn("Compatibility", prompt)
-        self.assertIn("parent", prompt)
-        self.assertNotIn("Call `judge-plan`", prompt)
+    def test_sdd_worker_cannot_delegate(self):
+        meta = frontmatter(read(".agent/agents/sdd-worker.md"))
+        self.assertEqual(meta.get("name"), "sdd-worker")
+        denied = {tool.strip() for tool in meta.get("disallowedTools", "").split(",")}
+        self.assertTrue({"Agent", "Skill"} <= denied)
 
-    def test_development_eval_minimum(self):
-        self.assertIn("at least 10 distinct cases per judge", self.text("AGENTS.md"))
-        self.assertIn("false accepts and false rejects", self.text("AGENTS.md"))
-
-    def test_owned_prompt_size(self):
-        for relative in ("swe-workflow/SKILL.md", "judge-plan/SKILL.md", "judge-pr/SKILL.md"):
-            with self.subTest(path=relative):
-                self.assertLess(len((SKILLS / relative).read_text().splitlines()), 100)
+    def test_installed_workflow_skills_are_complete(self):
+        for name in ("swe-workflow", "judge-plan", "judge-pr"):
+            with self.subTest(name=name):
+                self.assertTrue((ROOT / f".agents/skills/{name}/SKILL.md").is_file())
+        for name in ("judge-plan", "judge-pr"):
+            for filename in ("rubric.md", "procedure.md"):
+                with self.subTest(name=name, file=filename):
+                    self.assertTrue((ROOT / f".agents/skills/{name}/{filename}").is_file())
 
 
 if __name__ == "__main__":

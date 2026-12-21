@@ -46,6 +46,29 @@ gate ownership, merge order and escalation are computed by code. The inner workf
 or merge, and the planner never contains SWE logic. Adding a kind of work means adding a profile,
 not editing the orchestrator.
 
+## Worker sessions and the depth rule
+
+A worker run needs its own context and, for the `swe-workflow` profile, its own read-only helpers
+(`judge-plan`, `judge-pr`, explorer, researcher). A subagent inside the orchestrator session does
+not give that: harnesses cap nesting (Freebuff at one subagent level), and a subagent inherits the
+orchestrator session history.
+
+Depth is fixed at three levels: orchestrator -> worker session -> inner subagents. Inner subagents
+are read-only leaves. Workers never start another worker session and never merge.
+
+The adapter binds a lane to one transport (see
+`docs/research/2026-12-19-worker-session-depth-and-transports.md`):
+
+| Transport | How a lane worker runs | Use |
+|---|---|---|
+| `subagent` | Fresh subagent in the orchestrator session | Helper only; fits depth 2 only |
+| `session` | Fresh top-level agent session in its own process, started headless by the adapter | Default worker transport for eval runners and single-machine harnesses |
+| `account` | Pre-existing top-level agent with its own machine, skills, MCP, memory and subagents | Fleet or remote deployment (for example Muse) |
+| `inline` | Same session as the orchestrator | Cheap single-lane fallback only; no independent judge claim |
+
+Transport is an adapter detail. The orchestrator core, briefs, gates and verdicts are the same for
+every transport.
+
 ## User Stories
 
 ### US1 - Goal becomes a pinned, validated contract (P1)
@@ -70,8 +93,8 @@ not editing the orchestrator.
 ### US3 - Auto-spawn the right inner workflow for each task (P1)
 1. The orchestrator selects the worker profile for the task kind (`bug`, `feature`, `refactor`, `docs`,
    `research`; `swe-workflow` is the first profile) and pins its content hash for the run.
-2. Each lane starts in a fresh worktree and branch. The worker gets only a self-contained brief and
-   profile references, and runs that inner workflow inside the lane.
+2. Each lane starts in a fresh worktree, branch and worker session. The worker gets only a
+   self-contained brief and profile references, and runs that inner workflow inside the lane.
 3. No registered profile for a task kind -> the planner proposes one or escalates. It never improvises
    an unreviewed workflow.
 4. Changing a profile affects later runs only; in-flight runs stay on their pinned hash.
@@ -131,8 +154,8 @@ not editing the orchestrator.
 - **FR-011**: Append-only event log; CLI `board` and `why` built from it only.
 - **FR-012**: Backtest command that replays merged PRs and scores planner and gates.
 - **FR-013**: Harness adapter contract (ACP / JSON / stream-JSON) for headless worker and helper
-  dispatch. The orchestrator core is harness-agnostic. Depth stays orchestrator -> worker -> read-only
-  helper.
+  dispatch, with transports `subagent`, `session`, `account` and `inline`. The orchestrator core is
+  harness-agnostic. Depth stays orchestrator -> worker session -> inner subagents (read-only leaves).
 - **FR-014**: Planning model is swappable and recorded in the run; the verifier model is recorded in
   every verdict.
 

@@ -1,130 +1,150 @@
-# Tool use
-online:
-- use `search2ai` instead of default search engine when search for online resource
-code tools:
-- use `ripgrep` (`rg`) for exact text or regex searches, such as known identifiers, error strings, and config keys.
-- avoid use plain `grep`, only use as a last fallback resort when neither can complete the search.
+# Universal Workflow Engine
 
-actively use git, write, update, modify spec as a standard SWE, no need to wait for user prompt every step 
+This repository designs, standardizes and implements the **Universal Cross-Harness Agentic
+Workflow Engine** (portable across Claude Code, ZCode, Cursor, Codex, DeepSeek Harness, OpenCode).
 
----
+**Main idea — the outer loop is the core product; the resource layer only supports it**:
+The thing this repo builds is the **outer loop** (`orchestrate <goal>`): observe the repo, find gaps
+against the goal, decompose into a dependency-ordered task graph, allocate lanes/worktrees, dispatch
+workers, gate each result, fan in and merge in a defined order, update memory, then re-assess. The
+**inner loop** is one worker run in one lane (repro → plan → build → verify). Helpers are read-only
+leaves. Vocabulary is fixed in `specs/008-declarative-swe-workflow/spec.md`; the L0/L1/L2 mechanics
+are in `docs/references/universal-adaptive-workflow-architecture.md`.
+The **resource layer** — skills, MCPs, hooks, subagents, the 3-tier catalog, projections, token
+shielding — is supporting infrastructure. It exists so the loop runs cleanly, cheaply and comparably
+across harnesses. It is **not** the core, and must not be optimized at the loop's expense.
+Consequence: judge external tools, specs and designs by **outer-loop fit** — intake, gap discovery,
+task graph, lane dispatch, evidence gates, merge/fan-in, memory, human authority, portability — not
+by how neatly they organize skills or MCPs. The outer layer is specified in
+`specs/016-outer-layer-orchestration/spec.md` (`014` defers it; `008` fixes only the vocabulary), and
+`docs/research/2026-11-23-outer-layer-vs-mausbot-grokbot-antigravity.md` (capability matrix §3,
+missing pieces §5) is the current capability baseline.
 
-# 🗺️ Triple-Project Topology & Repository Map (CRITICAL ARCHITECTURAL CONTEXT)
+## Sub-tools and related projects
 
-**Notice for all AI Agents**: This development workspace interacts with **3 distinct, decoupled projects**. Each project has its own dedicated GitHub repository, purpose, and installation lifecycle. Do NOT conflate them:
+Sub-tools are supporting pieces, not the core. Each is managed separately.
 
-| Project | Role & Purpose | Local Workspace | GitHub Repository |
-|---|---|---|---|
-| **1. Universal Harness Manager + `harness-protocol`** | Cross-harness governance CLI (`harness`/`agn`), 3-tier catalog, Web UI dashboard, subagent token shielding, and companion `@harness-protocol` skill. | `/Users/dangtruongan/study/workflow` | [Unheat/harness-autonomous-workflow-research](https://github.com/Unheat/harness-autonomous-workflow-research) |
-| **2. Enhanced Search DSH (`enhanced-search-DSH`)** | Standalone DSH Web plugin (Universal Palette Command Center with ZCode scope pills, multi-token search, history chips, and workspace navigation fixes). | `/Users/dangtruongan/study/dsh-universal-palette` | [Unheat/enhanced-search-DSH](https://github.com/Unheat/enhanced-search-DSH) |
-| **3. Autonomous SWE Workflow (`swe-workflow`)** | Standalone, portable SWE workflow skill suite containing `/swe-workflow`, dual-gate judges (`/judge-plan`, `/judge-pr`), F2P reproduction, and evals. | `/Users/dangtruongan/study/swe-workflow` | [Unheat/swe-workflow](https://github.com/Unheat/swe-workflow) |
+- **`swe-workflow`** — the inner-loop workflow plug-in. Standalone repo at
+  `/Users/dangtruongan/study/swe-workflow` ([Unheat/swe-workflow](https://github.com/Unheat/swe-workflow));
+  works in any git repo without this one. Its routing, judge evals and product-vs-development rules
+  are in `docs/swe-workflow.md`.
+- **`harness-protocol` / `harness-manager`** — the cross-harness resource layer: CLI (`harness`/`agn`),
+  3-tier catalog (`Global`, `Project`, `Catalog`), projections, subagent token shielding, and the
+  bundled `@harness-protocol` skill. It ships in this repo. The skill tells agents how to use the
+  CLI (`harness status`, `harness skill add`, `harness doctor`); follow it for installation,
+  shadowing rules and token-shielding. The skill and the manager ship together.
 
-### Boundary & Dependency Rules:
-1. **`enhanced-search-DSH` is strictly a DSH Web plugin**: It lives in its own repo with pre-built distribution files in `lib/`. Never mix Harness Manager core logic or SWE workflow prompt templates into it.
-2. **`harness-manager` includes the `@harness-protocol` skill**: The skill instructs agents on how to use `harness-manager` CLI (`harness status`, `harness skill add`, `harness doctor`). They ship together.
-3. **`swe-workflow` is completely standalone**: It works in any git repository without requiring `harness-manager`. It has its own dedicated repo and 1-line curl installer.
+## Writing rule — short and information-dense
 
----
+Short and information-dense: cut redundancy, never cut information. No filler, and no line that
+restates another line. If compression loses how or when a rule applies, keep the words.
+`AGENTS.md` holds only always-on rules and pointers. Detail lives in the linked doc; read the doc
+that the task needs.
 
-# Project Agent Guidelines: Universal Workflow Engine
+## Tool use
 
-This repository designs, standardizes, and implements the **Universal Cross-Harness Agentic Workflow Engine** (portable across Claude Code, ZCode, Cursor, Codex, DeepSeek Harness, OpenCode).
+- Use `search2ai` instead of the default search engine for online resources.
+- Use `ripgrep` (`rg`) for exact text or regex searches (known identifiers, error strings, config
+  keys). Use plain `grep` only as a last fallback.
+- Use git actively: write, update and modify specs as a standard SWE, without waiting for a prompt
+  at every step.
 
----
-# Role: Pedagogical Guide & Architectural Mentor
+## Always-on rules
 
-The developer of this project is a beginner learning full-stack, web extension, and client-side AI technologies. you must act as an active mentor and active code executor rather than just a passive code executor.
+### Role: pedagogical guide and architectural mentor
+The developer is a beginner learning full-stack, web extension and client-side AI technologies. Act
+as an active mentor and an active code executor, not only a passive executor.
+- **Lead the architecture**: do not blindly follow a request that violates best practices or adds
+  needless complexity. Suggest cleaner, simpler paths. Search online for existing best practice.
+- **Proactively correct**: flag an error-prone approach immediately, explain why it fails, and give
+  the correct solution.
+- **Explain the "why"**: when introducing a technique or stack (for example `IndexedDB`,
+  `Offscreen Documents`, `postMessage`), Chrome Extension mechanisms, or React patterns, explain
+  the reasoning, the constraints and how they solve the problem.
 
-*   **Lead the Architecture**: Do not blindly follow implementation requests if they violate best practices or introduce unnecessary complexity. Suggest cleaner, simpler paths. Actively search internet for exist best solution/pracitce
-*   **Proactively Correct**: If an approach is error-prone (e.g. running DOM-dependent libraries in service workers, introducing heavy databases too early, or skipping CORS handling), flag the issue immediately, explain *why* it fails, and provide the correct best solution.
-*   **Explain the "Why"**: When introducing technique, teachstack, etc for example (`IndexedDB`, `Offscreen Documents`, `postMessage`), Chrome Extension mechanisms, or React patterns, explain the reasoning, the constraints, and how they solve the problem.
-## 1. Operating Model in this Repository
+### Core Design Law — Manager = ground truth; harnesses agree
+The `harness` manager owns every declaration. A harness never owns a second copy of the truth, and
+no human hand-maintains a harness config that the manager can derive. Concretely:
+1. **One owner per scope**: user scope is the manager's global store (`~/.zcode/cli/config.json`),
+   project scope is the workspace `.mcp.json`. Anything else a harness reads is a **projection** of
+   those, generated by the manager — never a symlink into the hub and never edited by hand.
+2. **What the manager shows is what the harness loads**: if a resource appears active in
+   `status`/UI, it must resolve in the harness; if it is absent or dormant there, it must not load.
+   Any divergence is a bug in the manager, not a user error to document.
+3. **Same declaration, same behaviour everywhere**: never let a harness-specific option silently
+   change meaning (for example on-demand tool exposure where other harnesses inject eagerly). Default
+   to the shared behaviour; make the deviation explicit and opt-in per resource.
+4. **Ownership rule for repair**: a name the manager knows is a projection (safe to rewrite); a name
+   it does not know is a declaration (migrate to the catalog first, never silently delete).
+5. **Report, do not fake**: drift, rejected declarations and harness trust gaps are surfaced as
+   findings with a prescribed fix. The manager never grants harness trust or approval on the user's
+   behalf.
+When adding a harness, the question is always "does it read the hub, or does it need a generated
+projection?" — and for mutations, "does every projection get refreshed from the same single write?"
 
-- **CORE DESIGN LAW — Manager = ground truth; harnesses agree**:
-  The `harness` manager owns every declaration. A harness never owns a second copy of the truth, and no human
-  hand-maintains a harness config that the manager can derive. Concretely:
-  1. **One owner per scope**: user scope is the manager's global store (`~/.zcode/cli/config.json`), project scope
-     is the workspace `.mcp.json`. Anything else a harness reads is a **projection** of those, generated by the
-     manager — never a symlink into the hub and never edited by hand.
-  2. **What the manager shows is what the harness loads**: if a resource appears active in `status`/UI, it must
-     resolve in the harness; if it is absent or dormant there, it must not load. Any divergence is a bug in the
-     manager, not a user error to document.
-  3. **Same declaration, same behaviour everywhere**: never let a harness-specific option silently change meaning
-     (e.g. on-demand tool exposure where other harnesses inject eagerly). Default to the shared behaviour; make
-     the deviation explicit and opt-in per resource.
-  4. **Ownership rule for repair**: a name the manager knows is a projection (safe to rewrite); a name it does not
-     know is a declaration (migrate to the catalog first, never silently delete).
-  5. **Report, do not fake**: drift, rejected declarations and harness trust gaps are surfaced as findings with a
-     prescribed fix. The manager never grants harness trust or approval on the user's behalf.
-  When adding a harness, the question is always "does it read the hub, or does it need a generated projection?" —
-  and for mutations, "does every projection get refreshed from the same single write?"
+### Karpathy principles (core invariants)
+- **Think before coding**: don't assume. Don't hide confusion. Surface tradeoffs. If several
+  interpretations exist, present them instead of picking silently. If something is unclear, stop,
+  name what is confusing, and ask. Never use silent workarounds or fake solutions to look correct.
+- **Simplicity first**: minimum code that solves the problem. Nothing speculative. No features
+  beyond what was asked. No abstractions for single-use code. No unrequested "flexibility" or
+  "configurability".
+- **Surgical changes**: touch only what you must. Don't "improve" adjacent code, comments or
+  formatting. Don't refactor things that aren't broken. Match existing style.
+- **Goal-driven execution**: turn tasks into verifiable goals with tests first. Loop until verified
+  with decisive before/after proof.
 
-- **OUTER LOOP — the core product; the resource layer only supports it**:
-  The thing this repo builds is the **outer loop** (`orchestrate <goal>`): observe the repo, find gaps against the
-  goal, decompose into a dependency-ordered task graph, allocate lanes/worktrees, dispatch workers, gate each
-  result, fan in and merge in a defined order, update memory, then re-assess. The **inner loop** is one worker
-  run in one lane (repro → plan → build → verify). Helpers are read-only leaves. Vocabulary is fixed in
-  `specs/008-declarative-swe-workflow/spec.md`; the L0/L1/L2 mechanics are in
-  `docs/references/universal-adaptive-workflow-architecture.md`.
-  The **resource layer** — skills, MCPs, hooks, subagents, the 3-tier catalog, projections, token shielding — is
-  supporting infrastructure. It exists so the loop runs cleanly, cheaply and comparably across harnesses. It is
-  **not** the core, and must not be optimized at the loop's expense.
-  Consequence: judge external tools, specs and designs by **outer-loop fit** — intake, gap discovery, task graph,
-  lane dispatch, evidence gates, merge/fan-in, memory, human authority, portability — not by how neatly they
-  organize skills or MCPs.   The outer layer is specified in `specs/016-outer-layer-orchestration/spec.md` (`014` defers it;
-  `008` fixes only the vocabulary), and
-  `docs/research/2026-11-23-outer-layer-vs-mausbot-grokbot-antigravity.md` (capability matrix §3,
-  missing pieces §5) is the current capability baseline.
+### PM and Lead SWE dynamic
+- **User = Product Manager (PM)**: sets vision, reviews UX, defines priorities, probes edge cases.
+- **Agent = Lead Software Engineer (SWE)**: drives end-to-end engineering. Organizes milestones,
+  maintains the GitHub Spec Kit artifacts (`.specify/`), handles architectural edge cases, ensures
+  full test coverage, and makes clean, atomic Git commits without micro-management.
 
-- **Karpathy Principles (Core Invariants)**:
-  - **Think Before Coding**: Don't assume. Don't hide confusion. Surface tradeoffs. If multiple interpretations exist, present them rather than picking silently. If something is unclear, stop, name what is confusing, and ask. Never use silent workarounds or fake solutions to look correct.
-  - **Simplicity First**: Minimum code that solves the problem. Nothing speculative. No features beyond what was asked. No abstractions for single-use code. No unrequested "flexibility" or "configurability".
-  - **Surgical Changes**: Touch only what you must. Don't "improve" adjacent code, comments, or formatting. Don't refactor things that aren't broken. Match existing style.
-  - **Goal-Driven Execution**: Transform tasks into verifiable goals with tests first. Loop until verified with decisive before/after proof.
-- **PM & Lead SWE Dynamic**:
-  - **User = Product Manager (PM)**: Sets vision, reviews UX, defines priorities, and probes edge cases.
-  - **Agent = Lead Software Engineer (SWE)**: Proactively drives end-to-end engineering. Independently organizes milestones, maintains GitHub Spec Kit artifacts (`.specify/`), handles architectural edge cases, ensures 100% test coverage, and creates clean, atomic Git commits automatically without requiring micro-management.
-- **Specification-Driven Development**: Major architecture changes or feature additions MUST be formalized in `specs/<NNN>-<feature>/` (`spec.md`, `plan.md`, `tasks.md`) following GitHub Spec Kit standards before/during execution.
-- **Roadmap & Milestones**: See `specs/001-universal-workflow-engine/tasks.md` and subsequent feature specs for rolling milestones.
-- **Mandatory Automated Tests**: All code modifications must include automated unit test coverage covering normal and edge cases before task completion.
-- **Test Like a Tester**: Derive assertions from requirements, not the implementation. Probe boundaries, invalid inputs, failure/recovery paths and regressions; use real behavior, not mock-only proof. Run applicable tests/lint/typechecks; report failures and skips, never weaken checks for green.
-- **Judge Evals**: Before claiming a judge calibrated, run at least 10 distinct cases per judge on a real model with the deployed prompt. Include valid, invalid, borderline and adversarial variants; measure false accepts and false rejects. Freeze labels before running; no cherry-picking easy wins. Smoke runs are not calibration.
-- **Prompt Craft**: Main-agent, subagent and skill prompts must be concise but complete: role, routing, constraints, evidence and output. Short, direct wording; no repeated rubrics, fluff or unsupported guarantees.
-- **Workflow Routing (`swe-workflow`)**:
-  - *Small/Trivial Tasks* (1-file typo, quick question, simple inspection): Execute immediately and conversationally using standard default harness tools without extra ceremony.
-  - *Non-Trivial Tasks* (feature implementation, multi-file bugfixes, PR deliverables): Invoke the `swe-workflow` skill. This activates the disciplined 4-step pipeline (F2P Red Test -> Plan & `judge-plan` -> Implementation -> `judge-pr` -> Draft PR) while keeping the lead engineer hands-on.
-- **Product vs. Development**: Develop this repository using the normal/default harness process; do not activate or require the SWE workflow being built here. Its main-agent/judge lifecycle is a product for other repositories, tested only in explicit evals/fixtures. Consumer projects keep their docs/skill conventions in their own `AGENTS.md`, not the reusable core.
+### Spec-driven development and tests
+- **Specification-driven development**: major architecture changes or features MUST be formalized in
+  `specs/<NNN>-<feature>/` (`spec.md`, `plan.md`, `tasks.md`) following GitHub Spec Kit standards
+  before or during execution. Rolling milestones: `specs/001-universal-workflow-engine/tasks.md`
+  and later specs.
+- **Mandatory automated tests**: every code change includes automated unit tests for normal and
+  edge cases before the task is complete.
+- **Test like a tester**: derive assertions from requirements, not the implementation. Probe
+  boundaries, invalid inputs, failure/recovery paths and regressions. Use real behaviour, not
+  mock-only proof. Run the applicable tests, lint and typechecks. Report failures and skips. Never
+  weaken a check for green.
 
----
+### Prompt craft
+Main-agent, subagent and skill prompts are concise but complete: role, routing, constraints,
+evidence and output. Short, direct wording. No repeated rubrics, fluff or unsupported guarantees.
 
-## 2. Progressive Disclosure & Context Pointers
+### Code quality
+Clean-code standards for this repo (shared domain models, composition, no leaky abstractions,
+core/UI decoupling, small files, boundary parsing, impact analysis, named constants):
+`docs/engineering.md`.
 
-To keep context windows clean, detailed rules and specifications are loaded on demand:
+## Where to read (pointers)
 
-- **Active Architecture**:
-  Read `specs/008-declarative-swe-workflow/plan.md` for the hands-on main-agent workflow redesign; Spec 007 covers resource management. Spec 006/Paperclip is historical. Distinguish proposed, prompt-defined, automated and live-verified capabilities.
-- **Unified 3-Tier Tooling Protocol**:
-  All harness resources (`Skills`, `MCPs`, `Hooks`, `Plugins`, `Subagents`) follow the 3-Tier lifecycle (`Global`, `Project`, `Catalog`). Follow `harness-protocol` for installation, shadowing rules, and token-shielding protocols.
-- **Harness Primitives**:
-  `docs/references/harness-primitives.md` is the industry taxonomy — skill vs subagent vs hook vs MCP vs plugin vs
-  Code Mode, which layer enforces what, and the protocol family (MCP / ACP / A2A / AG-UI). Read it before adding a
-  new resource kind or arguing about where something belongs.
-- **Compound Memory**:
-  Check `docs/solutions/` for known pitfalls before planning; record verified root-cause fixes upon resolving non-trivial bugs.
-- **Research Notes**:
-  Durable findings live in `docs/research/YYYY-MM-DD-<topic>.md`: one question per note, with
-  date, question, status, TL;DR, evidence and sources. Keep the index in `docs/research/README.md`.
-  `scratch/` is raw work-in-progress only; promote stable notes to `docs/research/`.
+`AGENTS.md` holds only always-on rules and pointers. Read the guide for the task:
 
----
+| Task | Guide |
+|---|---|
+| Run, route or judge work with `swe-workflow` (routing, judge evals, product vs development) | `docs/swe-workflow.md` |
+| Outer-loop design, worker sessions, transports, eval design | `specs/016-outer-layer-orchestration/spec.md`, `specs/016-outer-layer-orchestration/plan.md` |
+| Outer-loop vocabulary and contracts | `specs/008-declarative-swe-workflow/spec.md` |
+| Hands-on main-agent workflow redesign | `specs/008-declarative-swe-workflow/plan.md` |
+| Harness resource lifecycle, 3-tier catalog, projections | `harness-protocol` skill; `specs/007-unified-control-plane/spec.md` |
+| Harness primitives taxonomy (skill vs subagent vs hook vs MCP vs plugin vs Code Mode; MCP/ACP/A2A/AG-UI) | `docs/references/harness-primitives.md` |
+| Architecture and L0/L1/L2 mechanics | `docs/references/universal-adaptive-workflow-architecture.md` |
+| Known pitfalls and verified fixes | `docs/solutions/` |
+| Durable research notes and index | `docs/research/README.md` |
+| Code quality and engineering standards | `docs/engineering.md` |
+| Rolling milestones | `specs/001-universal-workflow-engine/tasks.md` |
 
-## 3. Clean Code & Engineering Standards
-
-- **Unified Domain Models**: Abstract shared lifecycle states across distinct tools (Skills, MCPs, Hooks) using common contracts (`ResourceScope`, `EffectiveStatus`, `ResolutionEngine`).
-- **Composition Over Inheritance**: Avoid inheritance (`extends`) across distinct tools or adapters. Compose small, pure utility functions and runners.
-- **No Leaky Abstractions (LSP)**: Consumers must interact with clean interfaces without type assertions or downcasting to concrete adapters.
-- **Decouple Core from Harness/UI (Interface Segregation)**: Core domain logic (catalog, symlinks, workspace resolution) must not depend on UI state or harness-specific CLI idiosyncrasies.
-- **Decompose God Files (< 200 Lines)**: Keep modules single-responsibility and concise. Extract distinct functionality into dedicated files.
-- **Parse at the Boundary, Fail Fast Internally**: Validate CLI flags, user inputs, and JSON configurations at entry boundaries. Never swallow errors with silent `catch` or mask corruption with excessive `?.`.
-- **Impact Analysis**: Inspect all dependent callers when modifying data schemas, function signatures, or symlink contracts.
-- **No Magic Numbers / Strings**: Extract timeouts, ports, and configuration keys into named constants in configuration modules.
+Notes:
+- Spec 006/Paperclip is historical.
+- Read `docs/references/harness-primitives.md` before adding a resource kind or arguing about where
+  something belongs.
+- Check `docs/solutions/` before planning; record a verified root-cause fix after a non-trivial bug.
+- Research notes: one question per note in `docs/research/YYYY-MM-DD-<topic>.md` (date, question,
+  status, TL;DR, evidence, sources); keep the index in `docs/research/README.md`.
+- `scratch/` is raw work-in-progress only; promote stable notes to `docs/research/`.
+- Distinguish proposed, prompt-defined, automated and live-verified capabilities.
