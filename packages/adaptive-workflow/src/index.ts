@@ -6,3 +6,8 @@ export * from "./evidence.js";
 export * from "./acceptance-schema.js";
 export * from "./acceptance.js";
 export * from "./delegation.js";
+export * from "./goal-contract.js";
+export * from "./task-graph.js";
+export * from "./report.js";
+export * from "./events.js";
+export * from "./adapter.js";

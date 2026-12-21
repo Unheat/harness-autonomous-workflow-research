@@ -2,7 +2,7 @@
 
 **Feature Branch**: `016-outer-layer-orchestration`
 **Created**: 2026-12-18
-**Status**: Planned (not implemented)
+**Status**: In progress (M0 contracts implemented; M1 next)
 **Input**: "The main thing about this repo is system thinking and dispatch task. How to make an orchestrator
 intelligent enough, like a CEO, to know what to spawn and how to divide tasks, and auto-spawn workflows that
 are hard to be broken?" Built on spec 008 vocabulary (`orchestrate`, worker, lane, helper, gate, brief,
@@ -68,6 +68,40 @@ The adapter binds a lane to one transport (see
 
 Transport is an adapter detail. The orchestrator core, briefs, gates and verdicts are the same for
 every transport.
+
+## Contracts (M0)
+
+Field names are fixed in `packages/adaptive-workflow/src/` and exported from the package root. Every
+boundary input is validated; violations throw `ValidationError`.
+
+| Contract | Module | Fields |
+|---|---|---|
+| Goal contract draft | `goal-contract.ts` | `id`, `goal`, `nonGoals`, `acceptanceCriteria`, `verificationCommands`, `allowedPaths`, `stopConditions`, `budget{maxUsd,maxMinutes}`, `baseSha` |
+| Pinned goal contract | `goal-contract.ts` | draft + `version`, `contentHash`, `approval{approvedBy,approvedAt,contentHash,version}`; `contentHash = sha256(canonical draft)` |
+| Task node | `task-graph.ts` | `id`, `kind`, `profile`, `title`, `objective`, `dependsOn`, `owns`, `mustNotTouch`, `acceptanceCriteria`, `verificationCommands`, `stopCondition`, `doneCondition`, `baseCommit` |
+| Task graph | `task-graph.ts` | `goalContractHash`, `revision`, `concurrencyBudget` (default 2), `tasks` |
+| Brief | `report.ts` | `runId`, `laneId`, `taskId`, `objective`, `owns`, `mustNotTouch`, `baseCommit`, `acceptanceCriteria`, `verificationCommands`, `stopConditions`, `outputFormat`, `profile{name,file,hash}` |
+| Worker report | `report.ts` | `taskId`, `laneId`, `status` (`done`, `blocked`, `stopped`), `summary`, `branch`, `commits`, `evidenceIds`, `deviations`, `blockers` |
+| Run report | `report.ts` | `runId`, `goalContractHash`, `items[{outcome: achieved\|remaining\|waived, statement, evidenceIds}]`; an `achieved` item needs at least one evidence id |
+| Event | `events.ts` | `seq` (1-based, monotonic per run), `runId`, `type`, `at`, `actor`, optional `laneId`, `taskId`, `data` |
+| Dispatch handle | `adapter.ts` | `transport`, `laneId`, `sessionId`; `WorkerAdapter` has async `dispatch(brief)` and `collect(handle)` |
+
+Goal contract rules: a draft has no approval and starts no lane. `approveGoalContract` pins the hash
+and records the human approval; edits to a pinned contract fail with `POLICY_DENIED` unless a human
+approves a new `version`. `isGoalContractIntact` detects post-approval edits.
+
+**Split rule** (`SPLIT_RULE`, `decideSplit` in `task-graph.ts`): one lane unless there are 2
+candidate tasks with no dependency path between them, disjoint `owns` leases,
+`concurrencyBudget >= 2`, and `overheadJustified: true` (each task pays for its own plan and merge
+time). Leases are paths; overlap includes directory prefixes (`src/auth` overlaps
+`src/auth/token.ts`).
+
+Event types: `run.started`, `goal.drafted`, `goal.approved`, `plan.revised`, `lane.scheduled`,
+`lane.dispatched`, `lane.reported`, `gate.verdict`, `merge.requested`, `merge.recorded`,
+`lane.escalated`, `run.finished`.
+
+Transports: `subagent`, `session`, `account`, `inline` (`WORKER_TRANSPORTS`). The M0 stub validates a
+brief and returns a fresh `sessionId`; `collect` fails until the M2 `session` runner exists.
 
 ## User Stories
 

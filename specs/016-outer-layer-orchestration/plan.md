@@ -310,6 +310,7 @@ packages/adaptive-workflow/src/events.ts           append-only event log
 packages/adaptive-workflow/src/evidence.ts         add head/base pins to existing records
 packages/adaptive-workflow/src/profile-registry.ts load, hash and pin profile files
 packages/adaptive-workflow/src/report.ts           brief/report schema only
+packages/adaptive-workflow/src/adapter.ts          dispatch/collect boundary, transports, M0 stub
 .agents/skills/orchestrate/SKILL.md                shared chief prompt
 .agents/skills/orchestrate/worker.md               shared worker prompt
 .agents/skills/orchestrate/profiles/direct.md      non-code profile
@@ -320,7 +321,7 @@ eval/outer/planner/                                frozen planner cases
 eval/outer/runners/                                planner and outcome runners
 eval/outer/shared/bundle.ts                        manifest check + bundle validation
 eval/outer/results/                                run outputs
-tests/goal-contract.test.ts, task-graph.test.ts, scope.test.ts, events.test.ts,
+tests/goal-contract.test.ts, task-graph.test.ts, adapter.test.ts, scope.test.ts, events.test.ts,
       evidence-pin.test.ts, profile-registry.test.ts, report.test.ts
 ```
 

@@ -24,6 +24,11 @@ calls, no network. Runs on Bun (tests) and any ESM-capable TS host.
 | `evidence.ts`        | `EvidenceRecord` with per-input hashes, staleness invalidation (`isEvidenceStale`), tamper check, `EvidenceLedger`.             |
 | `acceptance.ts`      | Task-kind acceptance policy combining an independent reviewer verdict with deterministic evidence gates. Never self-claimed.    |
 | `delegation.ts`      | Logical delegation policy: exactly-one-level descent (L2→L1→L0), depth cap 2, concurrency budget. Denies L2 delegation.         |
+| `goal-contract.ts`   | Goal contract draft, content-hash pinning, human approval record, unapproved-edit rejection.                                  |
+| `task-graph.ts`      | Task node and task graph shapes, lease overlap check, split rule (`decideSplit`).                                              |
+| `report.ts`          | Brief, worker report (`done`/`blocked`/`stopped`) and run report (achieved/remaining/waived) schemas.                         |
+| `events.ts`          | Workflow event schema and event types for the append-only log.                                                               |
+| `adapter.ts`         | Worker transport list, async `dispatch(brief)` / `collect(handle)` boundary and M0 stub.                                      |
 | `index.ts`           | Barrel export of the full public API.                                                                                          |
 
 ## Core guarantees
