@@ -6,6 +6,9 @@ Thumbs.db
 .worktrees/
 worktrees/
 
+# Outer-loop run artifacts
+.workflow/
+
 # Superpowers & Scratch
 .superpowers/
 scratch/

@@ -11,15 +11,15 @@ Plan: [plan.md](plan.md). Spec: [spec.md](spec.md).
 - [x] T005 Worker adapter boundary, transports and stub (`adapter.ts`)
 - [x] T006 Fix contract names and split rule in spec 016; tests in `tests/{goal-contract,task-graph,report,events,adapter}.test.ts`
 
-## M1 rails (next)
+## M1 rails (done)
 
-- [ ] T007 Task graph validator: cycles, missing profile/lease/done condition, dependency vs lease, waves, parallel check
-- [ ] T008 Scope check: diff vs `owns` and `mustNotTouch` (`scope.ts`)
-- [ ] T009 Append-only `EventLog` with monotonic `seq` (`events.ts`)
-- [ ] T010 Evidence head/base pins and staleness (`evidence.ts`)
-- [ ] T011 Profile registry: load, hash and pin profile files; resolve task kind -> profile uniquely (`profile-registry.ts`)
-- [ ] T012 Lane state machine and retry cap
-- [ ] T013 M1 tests in `tests/{task-graph,scope,events,evidence-pin,profile-registry,report}.test.ts`
+- [x] T007 Task graph validator: cycles, missing profile/lease/done condition, dependency vs lease, waves, parallel check
+- [x] T008 Scope check: diff vs `owns` and `mustNotTouch` (`scope.ts`)
+- [x] T009 Append-only `EventLog` with monotonic `seq` (`events.ts`)
+- [x] T010 Evidence head/base pins and staleness (`evidence.ts`)
+- [x] T011 Profile registry: load, hash and pin profile files; resolve task kind -> profile uniquely (`profile-registry.ts`)
+- [x] T012 Lane state machine and retry cap
+- [x] T013 M1 tests in `tests/{task-graph,scope,events,evidence-pin,profile-registry,report}.test.ts`
 
 ## M2 prompts and runner
 

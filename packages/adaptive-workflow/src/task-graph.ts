@@ -55,6 +55,21 @@ export interface SplitDecision {
   readonly reasons: readonly string[];
 }
 
+export interface ProfileCoverage {
+  has(name: string): boolean;
+  get(name: string): { readonly name: string; readonly kinds: readonly TaskKind[] };
+  findKind(kind: TaskKind): { readonly name: string } | undefined;
+}
+
+export interface GraphValidationOptions {
+  readonly profiles?: ProfileCoverage;
+}
+
+export interface ValidatedTaskGraph {
+  readonly graph: TaskGraph;
+  readonly waves: readonly (readonly string[])[];
+}
+
 export function createTaskNode(input: unknown): TaskNode {
   const raw = requireRecord(input, "task");
   return deepFreeze({
@@ -163,4 +178,115 @@ export function decideSplit(proposal: unknown): SplitDecision {
     }
   }
   return deepFreeze({ split: false, reasons: ["no pair of independent tasks has disjoint owns leases"] });
+}
+
+/** Topological waves: wave 0 has no dependencies; later waves wait on earlier ones. */
+export function computeWaves(graph: TaskGraph): string[][] {
+  const byId = new Map(graph.tasks.map((task) => [task.id, task]));
+  for (const task of graph.tasks) {
+    for (const dep of task.dependsOn) {
+      if (dep === task.id) {
+        throw new ValidationError("INVALID_STATE", `task ${task.id} depends on itself`);
+      }
+      if (!byId.has(dep)) {
+        throw new ValidationError("INVALID_STATE", `task ${task.id} depends on unknown task ${dep}`);
+      }
+    }
+  }
+  const remaining = new Set(graph.tasks.map((task) => task.id));
+  const placed = new Set<string>();
+  const waves: string[][] = [];
+  while (remaining.size > 0) {
+    const wave = graph.tasks
+      .filter((task) => remaining.has(task.id) && task.dependsOn.every((dep) => placed.has(dep)))
+      .map((task) => task.id);
+    if (wave.length === 0) {
+      const cycleIds = graph.tasks.filter((task) => remaining.has(task.id)).map((task) => task.id);
+      throw new ValidationError("INVALID_STATE", `task graph has a cycle among: ${cycleIds.join(", ")}`);
+    }
+    waves.push(wave);
+    for (const id of wave) {
+      placed.add(id);
+      remaining.delete(id);
+    }
+  }
+  return waves;
+}
+
+function assertProfileCoverage(task: TaskNode, profiles: ProfileCoverage): void {
+  if (!profiles.has(task.profile)) {
+    const serving = profiles.findKind(task.kind);
+    const hint = serving
+      ? `; kind ${task.kind} is served by "${serving.name}"`
+      : `; no profile serves kind ${task.kind}`;
+    throw new ValidationError("INVALID_STATE", `task ${task.id}: unknown profile "${task.profile}"${hint}`);
+  }
+  const profile = profiles.get(task.profile);
+  if (!profile.kinds.includes(task.kind)) {
+    const serving = profiles.findKind(task.kind);
+    const hint = serving ? `; use "${serving.name}"` : "; no profile serves this kind";
+    throw new ValidationError(
+      "INVALID_STATE",
+      `task ${task.id}: profile "${task.profile}" does not serve kind "${task.kind}"${hint}`,
+    );
+  }
+}
+
+/** Validate a graph before any dispatch. Invalid graphs never reach a lane. */
+export function validateTaskGraph(
+  input: unknown,
+  options: GraphValidationOptions = {},
+): ValidatedTaskGraph {
+  const graph = createTaskGraph(input);
+  const byId = new Map(graph.tasks.map((task) => [task.id, task]));
+  const waves = computeWaves(graph);
+  for (const task of graph.tasks) {
+    for (const depId of task.dependsOn) {
+      const dep = byId.get(depId)!;
+      for (const owned of task.owns) {
+        for (const depOwned of dep.owns) {
+          if (leasesOverlap(owned, depOwned)) {
+            throw new ValidationError(
+              "INVALID_STATE",
+              `task ${task.id} depends on ${depId} but their leases overlap: ${owned} vs ${depOwned}`,
+            );
+          }
+        }
+      }
+    }
+    if (options.profiles !== undefined) assertProfileCoverage(task, options.profiles);
+  }
+  return deepFreeze({ graph, waves });
+}
+
+/** Tasks whose dependencies are done and that are not done themselves. */
+export function readyTaskIds(graph: TaskGraph, completed: readonly string[]): string[] {
+  const done = new Set(completed);
+  return graph.tasks
+    .filter((task) => !done.has(task.id) && task.dependsOn.every((dep) => done.has(dep)))
+    .map((task) => task.id);
+}
+
+/** Take ready tasks in graph order up to the budget; overlapping leases serialize. */
+export function pickWithinBudget(tasks: readonly TaskNode[], concurrencyBudget: number): TaskNode[] {
+  const budget = requireInt(concurrencyBudget, "concurrencyBudget", { min: 1 });
+  const picked: TaskNode[] = [];
+  for (const task of tasks) {
+    if (picked.length >= budget) break;
+    const overlaps = picked.some((chosen) =>
+      chosen.owns.some((left) => task.owns.some((right) => leasesOverlap(left, right))),
+    );
+    if (overlaps) continue;
+    picked.push(task);
+  }
+  return picked;
+}
+
+/** Ready tasks that can run now, within the concurrency budget and lease rules. */
+export function selectReadyTasks(graph: TaskGraph, completed: readonly string[]): TaskNode[] {
+  const ready = new Set(readyTaskIds(graph, completed));
+  return pickWithinBudget(
+    graph.tasks.filter((task) => ready.has(task.id)),
+    graph.concurrencyBudget,
+  );
 }

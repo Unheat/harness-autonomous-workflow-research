@@ -26,13 +26,20 @@ export interface EvidenceInputRef {
   readonly hash: string;
 }
 
+export interface EvidencePins {
+  readonly head: string;
+  readonly base: string;
+}
+
 export interface EvidenceRecord {
   readonly id: string;
   readonly kind: EvidenceKind;
   readonly stageId: string;
   readonly summary: string;
   readonly inputs: readonly EvidenceInputRef[];
-  /** Pins the full record content including input hashes. */
+  /** Optional head/base commit pins; a pin change makes the evidence stale. */
+  readonly pins?: EvidencePins;
+  /** Pins the full record content including input hashes and pins. */
   readonly recordHash: string;
 }
 
@@ -42,12 +49,28 @@ export interface StalenessReport {
   readonly missingLabels: readonly string[];
 }
 
+export interface EvidencePinStaleness {
+  readonly stale: boolean;
+  readonly changed: readonly ("head" | "base")[];
+  readonly pinned: boolean;
+}
+
+function parsePins(value: unknown): EvidencePins | undefined {
+  if (value === undefined) return undefined;
+  const raw = requireRecord(value, "pins");
+  return {
+    head: requireNonEmptyString(raw.head, "pins.head"),
+    base: requireNonEmptyString(raw.base, "pins.base"),
+  };
+}
+
 export function createEvidence(input: {
   id: string;
   kind: string;
   stageId: string;
   summary: string;
   inputs: unknown;
+  pins?: unknown;
 }): EvidenceRecord {
   if (!isRecord(input)) throw new ValidationError("INVALID_TYPE", "evidence input must be an object");
   const id = requireNonEmptyString(input.id, "id");
@@ -55,13 +78,21 @@ export function createEvidence(input: {
   const stageId = requireNonEmptyString(input.stageId, "stageId");
   const summary = requireNonEmptyString(input.summary, "summary");
   const inputs = validateRawInputs(input.inputs);
+  const pins = parsePins(input.pins);
   const refs: EvidenceInputRef[] = inputs.map((item) => ({
     label: item.label,
     algorithm: HASH_ALGORITHM,
     hash: inputHash(item.content),
   }));
-  const recordHash = stableHash({ id, kind, stageId, summary, inputs: refs });
-  return deepFreeze({ id, kind, stageId, summary, inputs: refs, recordHash });
+  const recordHash = stableHash({
+    id,
+    kind,
+    stageId,
+    summary,
+    inputs: refs,
+    ...(pins ? { pins } : {}),
+  });
+  return deepFreeze({ id, kind, stageId, summary, inputs: refs, ...(pins ? { pins } : {}), recordHash });
 }
 
 /** Re-hash current inputs against the record; any drift makes the evidence stale. */
@@ -95,8 +126,21 @@ export function verifyEvidenceIntegrity(record: EvidenceRecord): boolean {
       stageId: record.stageId,
       summary: record.summary,
       inputs: record.inputs,
+      ...(record.pins ? { pins: record.pins } : {}),
     }) === record.recordHash
   );
+}
+
+/** Compare the record's head/base pins with current commits; any change is stale. */
+export function isEvidencePinStale(record: EvidenceRecord, currentPins: unknown): EvidencePinStaleness {
+  const raw = requireRecord(currentPins, "currentPins");
+  const head = requireNonEmptyString(raw.head, "currentPins.head");
+  const base = requireNonEmptyString(raw.base, "currentPins.base");
+  if (!record.pins) return { stale: false, changed: [], pinned: false };
+  const changed: ("head" | "base")[] = [];
+  if (record.pins.head !== head) changed.push("head");
+  if (record.pins.base !== base) changed.push("base");
+  return { stale: changed.length > 0, changed, pinned: true };
 }
 
 export class EvidenceLedger {
@@ -123,7 +167,11 @@ export class EvidenceLedger {
    * Classify referenced evidence ids. All ids share one current-inputs view;
    * staleness is evaluated per label, so unrelated labels do not interfere.
    */
-  validateFresh(ids: readonly string[], currentInputs: unknown): {
+  validateFresh(
+    ids: readonly string[],
+    currentInputs: unknown,
+    currentPins?: unknown,
+  ): {
     fresh: string[];
     stale: string[];
     tampered: string[];
@@ -137,7 +185,9 @@ export class EvidenceLedger {
       } else if (!verifyEvidenceIntegrity(record)) {
         report.tampered.push(id);
       } else {
-        (isEvidenceStale(record, currentInputs).stale ? report.stale : report.fresh).push(id);
+        const inputStale = isEvidenceStale(record, currentInputs).stale;
+        const pinStale = currentPins === undefined ? false : isEvidencePinStale(record, currentPins).stale;
+        (inputStale || pinStale ? report.stale : report.fresh).push(id);
       }
     }
     return report;

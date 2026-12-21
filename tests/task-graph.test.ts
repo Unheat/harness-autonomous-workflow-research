@@ -1,12 +1,18 @@
 import { describe, expect, it } from "bun:test";
 import {
+  computeWaves,
   createTaskGraph,
   createTaskNode,
   decideSplit,
   DEFAULT_CONCURRENCY_BUDGET,
   leasesOverlap,
+  pickWithinBudget,
+  readyTaskIds,
+  selectReadyTasks,
   SPLIT_RULE,
+  validateTaskGraph,
 } from "../packages/adaptive-workflow/src/task-graph.js";
+import { parseProfile, ProfileRegistry } from "../packages/adaptive-workflow/src/profile-registry.js";
 
 const task = (id: string, overrides: Record<string, unknown> = {}) => ({
   id,
@@ -94,5 +100,114 @@ describe("split rule", () => {
     expect(() => decideSplit({ candidates: "nope", overheadJustified: true })).toThrow(/candidates/);
     expect(() => decideSplit({ candidates: [task("a")] })).toThrow(/overheadJustified/);
     expect(() => decideSplit({ candidates: [task("a", { owns: [] })], overheadJustified: true })).toThrow(/owns/);
+  });
+});
+
+const graphOf = (tasks: Record<string, unknown>[], extra: Record<string, unknown> = {}) => ({
+  goalContractHash: "a".repeat(64),
+  revision: 1,
+  tasks,
+  ...extra,
+});
+
+const profileRegistry = () => {
+  const make = (name: string, kinds: string, workflow = name) =>
+    parseProfile(
+      `---\nname: ${name}\nkinds: [${kinds}]\nworkflow: ${workflow}\ngates: []\nhelpers: []\n---\n`,
+      { file: `${name}.md`, stem: name },
+    );
+  return new ProfileRegistry([make("swe-workflow", "bug, feature, refactor"), make("direct", "docs, research")]);
+};
+
+describe("task graph validator", () => {
+  it("accepts a valid graph and computes topological waves", () => {
+    const chain = validateTaskGraph(
+      graphOf([task("a"), task("b", { dependsOn: ["a"] }), task("c", { dependsOn: ["b"] })]),
+    );
+    expect(chain.waves).toEqual([["a"], ["b"], ["c"]]);
+    expect(Object.isFrozen(chain.waves)).toBe(true);
+    const diamond = validateTaskGraph(
+      graphOf([
+        task("d", { dependsOn: ["b", "c"] }),
+        task("a"),
+        task("b", { dependsOn: ["a"] }),
+        task("c", { dependsOn: ["a"] }),
+      ]),
+    );
+    expect(diamond.waves).toEqual([["a"], ["b", "c"], ["d"]]);
+    expect(computeWaves(createTaskGraph(graphOf([task("a")])))).toEqual([["a"]]);
+  });
+
+  it("rejects cycles, self-dependencies and unknown dependencies", () => {
+    expect(() => validateTaskGraph(graphOf([task("a", { dependsOn: ["b"] }), task("b", { dependsOn: ["a"] })]))).toThrow(/cycle/);
+    expect(() => validateTaskGraph(graphOf([task("a", { dependsOn: ["a"] })]))).toThrow(/depends on itself/);
+    expect(() =>
+      validateTaskGraph(
+        graphOf([task("a", { dependsOn: ["c"] }), task("b", { dependsOn: ["a"] }), task("c", { dependsOn: ["b"] })]),
+      ),
+    ).toThrow(/cycle among/);
+    expect(() => validateTaskGraph(graphOf([task("a", { dependsOn: ["missing"] })]))).toThrow(/unknown task missing/);
+  });
+
+  it("rejects missing profile, lease or done condition", () => {
+    expect(() => validateTaskGraph(graphOf([task("a", { profile: "" })]))).toThrow(/profile/);
+    expect(() => validateTaskGraph(graphOf([task("a", { owns: [] })]))).toThrow(/owns/);
+    expect(() => validateTaskGraph(graphOf([task("a", { doneCondition: " " })]))).toThrow(/doneCondition/);
+  });
+
+  it("rejects overlapping leases between a task and its dependency", () => {
+    expect(() =>
+      validateTaskGraph(
+        graphOf([
+          task("a", { owns: ["src/auth"] }),
+          task("b", { dependsOn: ["a"], owns: ["src/auth/token.ts"] }),
+        ]),
+      ),
+    ).toThrow(/leases overlap/);
+    const independent = validateTaskGraph(
+      graphOf([task("a", { owns: ["src/auth"] }), task("b", { owns: ["src/auth/token.ts"] })]),
+    );
+    expect(independent.graph.tasks).toHaveLength(2);
+  });
+
+  it("checks profile-kind coverage through the registry", () => {
+    const profiles = profileRegistry();
+    expect(validateTaskGraph(graphOf([task("a", { kind: "bug", profile: "swe-workflow" })]), { profiles }).graph.tasks).toHaveLength(1);
+    expect(() =>
+      validateTaskGraph(graphOf([task("a", { kind: "docs", profile: "swe-workflow" })]), { profiles }),
+    ).toThrow(/does not serve kind "docs"; use "direct"/);
+    expect(() =>
+      validateTaskGraph(graphOf([task("a", { kind: "feature", profile: "unknown" })]), { profiles }),
+    ).toThrow(/unknown profile "unknown"; kind feature is served by "swe-workflow"/);
+    const partial = new ProfileRegistry([
+      parseProfile("---\nname: swe-workflow\nkinds: [bug]\nworkflow: swe\ngates: []\nhelpers: []\n---\n", {
+        file: "swe-workflow.md",
+        stem: "swe-workflow",
+      }),
+    ]);
+    expect(() =>
+      validateTaskGraph(graphOf([task("a", { kind: "docs", profile: "swe-workflow" })]), { profiles: partial }),
+    ).toThrow(/no profile serves this kind/);
+  });
+
+  it("computes ready tasks and schedules within the concurrency budget", () => {
+    const graph = createTaskGraph(
+      graphOf(
+        [
+          task("a", { owns: ["src/auth"] }),
+          task("b", { owns: ["src/auth/token.ts"] }),
+          task("c", { owns: ["src/c.ts"] }),
+          task("d", { dependsOn: ["a"], owns: ["src/d.ts"] }),
+        ],
+        { concurrencyBudget: 2 },
+      ),
+    );
+    expect(readyTaskIds(graph, [])).toEqual(["a", "b", "c"]);
+    expect(readyTaskIds(graph, ["a"])).toEqual(["b", "c", "d"]);
+    expect(selectReadyTasks(graph, []).map((node) => node.id)).toEqual(["a", "c"]);
+    expect(pickWithinBudget(graph.tasks.slice(0, 3), 3).map((node) => node.id)).toEqual(["a", "c"]);
+    expect(selectReadyTasks(graph, ["b", "c"]).map((node) => node.id)).toEqual(["a"]);
+    expect(selectReadyTasks(createTaskGraph(graphOf([task("a"), task("b"), task("c")], { concurrencyBudget: 1 })), [])).toHaveLength(1);
+    expect(() => pickWithinBudget([], 0)).toThrow(/concurrencyBudget/);
   });
 });
