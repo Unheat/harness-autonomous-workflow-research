@@ -1,7 +1,7 @@
 # Implementation Plan: Outer-Layer Semantic Core and Evaluation
 
 **Branch**: `016-outer-layer-orchestration` | **Spec**: [spec.md](spec.md)
-**Status**: Draft v2, 2026-12-19. Evaluation design is the main part.
+**Status**: Draft v3, 2026-12-21. Evaluation design is the main part.
 
 ## Scope
 
@@ -25,6 +25,7 @@ for the full multi-harness product to start measuring.
 | US5 fan-in and reassessment | ordered fan-in list; human-only merge (runner stops at the gated candidate); final report | integration check after merge; reassess and re-plan loop; memory write-back |
 | US6 measurement and log | append-only `events.jsonl`; planner and outcome evals; model IDs recorded | `board` and `why` CLI; backtest CLI wrapper |
 | FR-013 portability | adapter stub with `session` transport; one harness | second adapter; `account` and `inline` transports; same-verdict portability check |
+| FR-015 harness binding config | `harness-binding.ts` loader; `harnesses/freebuff.yaml`; explicit `--harness <id>` | auto-detection; more bindings |
 
 ## Lessons adopted
 
@@ -43,7 +44,7 @@ for the full multi-harness product to start measuring.
 |---|---|---|
 | M0 contracts | goal contract, task, brief, report, events and adapter stub; split rule; spec coverage frozen | field names and split rule are referenced from spec 016; no open names |
 | M1 rails | validator, scope check, event log, evidence pins, profile registry, report schema and state; unit tests | unit tests pass; fixtures cover cycle, overlap, scope, stale evidence, retry cap |
-| M2 prompts and runner | shared chief and worker prompts; two profiles; one harness runner (`session` transport) plus fake adapter | dry run: one-lane and two-lane fixture; valid graph dispatched; bad graph never dispatched; report and pinned evidence produced |
+| M2 prompts and runner | shared chief and worker prompts; two profiles; harness binding loader + Freebuff binding; Freebuff runner (`session` transport) plus fake adapter | dry run: one-lane and two-lane fixture; valid graph dispatched; bad graph never dispatched; report and pinned evidence produced |
 | M3 eval assets | frozen task bundles, planner cases, runners, shared manifest checker | every bundle fails on base and passes with the source patch; manifest verified; provenance recorded |
 | M4 judge calibration | held-out cases and labels; calibration report | bar met, or judges stay advisory |
 | M5 outcome runs | dev runs, then frozen B/G/T runs; scorecard | keep / fix / kill decision by the pre-registered gates |
@@ -53,7 +54,8 @@ Commands (final runner names are fixed in M3):
 
 ```bash
 bun test tests/goal-contract.test.ts tests/task-graph.test.ts tests/scope.test.ts \
-  tests/events.test.ts tests/evidence-pin.test.ts tests/profile-registry.test.ts tests/report.test.ts
+  tests/events.test.ts tests/evidence-pin.test.ts tests/profile-registry.test.ts \
+  tests/harness-binding.test.ts tests/runner.test.ts tests/report.test.ts
 python3 eval/run_eval.py --dir eval/judge-plan
 python3 eval/run_eval.py --dir eval/judge-pr
 ```
@@ -277,12 +279,54 @@ orchestrator's session history. Details:
 - `eval/run_eval.py` stays headless CLI/HTTP. Workers use `session`; judges are fresh headless
   calls. Muse is a deployment transport, not an eval transport.
 
+### Harness binding config
+
+Layout and the Freebuff example; the rules and field table are in spec 016 (FR-015).
+
+```text
+.agents/skills/orchestrate/
+  SKILL.md                 chief prompt (shared, harness-free; explains the binding)
+  worker.md                worker prompt (shared)
+  profiles/swe-workflow.md code profile, kinds: bug, feature, refactor
+  profiles/direct.md       non-code profile, kinds: docs, research
+  harnesses/freebuff.yaml  binding for one harness
+  harnesses/muse.yaml      later; account transport
+```
+
+Freebuff binding (first harness; dispatch mechanics in
+`docs/research/2026-12-19-worker-session-depth-and-transports.md`):
+
+```yaml
+id: freebuff
+transport: session
+orchestrator:
+  where: current-session
+worker:
+  start: tmux
+  command: "freebuff --trust-agents"
+  model: "DeepSeek V4.1 Flash Fast"
+  effort: "Max"
+  brief: paste
+  collect: report-file
+helpers:
+  mode: subagent
+timeoutMinutes: 30
+```
+
+Muse uses the same file shape with `transport: account`,
+`orchestrator: { where: account, handle: "@lead" }`, `worker.handles: ["@backend", "@docs"]`,
+`worker.brief: message` and `worker.collect: report-file`; no `start` or `command`.
+
+M2 loads each binding and validates it against the spec 016 field table.
+
 ## Prompts
 
 - One shared chief prompt and one shared worker prompt. No harness names.
 - **Chief**: role, inputs, split rule (one lane unless there are 2+ ready tasks with disjoint
   files, no dependency between them, and each task pays for plan and merge time), task schema,
   "propose; the validator decides", escalation, output format. No SWE steps and no merge.
+- **Binding and role**: the chief prompt points to the harness binding; a worker learns its role
+  from the dispatch message (`worker.md` + brief + pinned profile), never from the harness.
 - **Worker**: brief, profile reference, scope rule, report format. It never sets scope and
   never picks the task type. It runs in a fresh worker session and may start profile subagents
   (for example judges) within the depth rule.
@@ -290,10 +334,9 @@ orchestrator's session history. Details:
   `base_commit` is the worktree base; `tests:` and `acceptance` go to the plan and PR gates;
   `profile` names the profile file and its hash.
 - **Profiles**:
-  - `swe-workflow` (code): F2P Red, `judge-plan`, implement, `judge-pr`; judge mode comes
-    from the live harness (`manual` when spawned with a prompt, `registry` when predefined,
-    `inline` only when no child agent exists and then no independent judge is claimed).
-    Output: report, evidence, branch and commits.
+  - `swe-workflow` (code): F2P Red, `judge-plan`, implement, `judge-pr`; helpers start in the
+    binding's `helpers.mode` (`subagent`, `registry`, or `inline`; `inline` claims no independent
+    judge). Output: report, evidence, branch and commits.
   - `direct` (non-code): do the work, run any named checks, write files only inside `owns:`.
     No F2P or judge gates. Output: report, evidence, artifacts or PR.
 - **Judges**: reuse `.agents/skills/judge-plan` and `.agents/skills/judge-pr`. Fresh context,
@@ -309,12 +352,14 @@ packages/adaptive-workflow/src/scope.ts            diff vs owns and must-not-tou
 packages/adaptive-workflow/src/events.ts           append-only event log
 packages/adaptive-workflow/src/evidence.ts         add head/base pins to existing records
 packages/adaptive-workflow/src/profile-registry.ts load, hash and pin profile files
+packages/adaptive-workflow/src/harness-binding.ts  load and validate harness bindings
 packages/adaptive-workflow/src/report.ts           brief/report schema only
 packages/adaptive-workflow/src/adapter.ts          dispatch/collect boundary, transports, M0 stub
 .agents/skills/orchestrate/SKILL.md                shared chief prompt
 .agents/skills/orchestrate/worker.md               shared worker prompt
 .agents/skills/orchestrate/profiles/direct.md      non-code profile
 .agents/skills/orchestrate/profiles/swe-workflow.md code profile binding
+.agents/skills/orchestrate/harnesses/freebuff.yaml  Freebuff binding (dispatch only)
 .agent/scripts/orchestrate.ts                      one-harness runner (`session` transport) + fake adapter for tests
 eval/outer/tasks/                                  frozen outcome bundles
 eval/outer/planner/                                frozen planner cases
@@ -322,7 +367,8 @@ eval/outer/runners/                                planner and outcome runners
 eval/outer/shared/bundle.ts                        manifest check + bundle validation
 eval/outer/results/                                run outputs
 tests/goal-contract.test.ts, task-graph.test.ts, adapter.test.ts, scope.test.ts, events.test.ts,
-      evidence-pin.test.ts, profile-registry.test.ts, report.test.ts
+      evidence-pin.test.ts, profile-registry.test.ts, harness-binding.test.ts, runner.test.ts,
+      report.test.ts
 ```
 
 Exact paths are settled in M0. The adapter is a stub at this stage: one async-capable

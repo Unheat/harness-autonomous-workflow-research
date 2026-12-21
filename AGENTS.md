@@ -4,7 +4,7 @@ This repository designs, standardizes and implements the **Universal Cross-Harne
 Workflow Engine** (portable across Claude Code, ZCode, Cursor, Codex, DeepSeek Harness, OpenCode).
 
 **Main idea — the outer loop is the core product; the resource layer only supports it**:
-The thing this repo builds is the **outer loop** (`orchestrate <goal>`): observe the repo, find gaps
+The thing this repo builds is the **outer loop** (`orchestrate --harness <id> <goal>`): observe the repo, find gaps
 against the goal, decompose into a dependency-ordered task graph, allocate lanes/worktrees, dispatch
 workers, gate each result, fan in and merge in a defined order, update memory, then re-assess. The
 **inner loop** is one worker run in one lane (repro → plan → build → verify). Helpers are read-only

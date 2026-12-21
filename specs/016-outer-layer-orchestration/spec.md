@@ -18,6 +18,16 @@ The resource manager, the SWE workflow and helpers only support it.
 Fleet products (Kiro Crew, Grok Bot, Antigravity, MausBot) ship execution and transport. They leave scope,
 acceptance and proof to the model. We keep the governance part; we do not rebuild their UI or scheduler.
 
+There are two separate problems:
+
+1. **Semantic core**: how the chief is prompted, how the worker is prompted, how the inner and
+   outer workflows run, and what the rails enforce. Every harness shares it (the shared prompts
+   and `profiles/`). This is the product; evals measure it.
+2. **Harness nature**: who is the chief, who the workers are, and how a worker starts. On Muse the
+   chief is one account and workers are other accounts; Claude Code has predefined subagents;
+   Freebuff has none, so a worker is a second TUI session that its prompt tells it is a worker.
+   This is one binding file per harness (`harnesses/<id>.yaml`).
+
 ## The orchestrator is three layers, not one prompt
 
 A "CEO prompt" is not enough. Dispatch has two sources of intelligence and one extension point:
@@ -28,7 +38,7 @@ A "CEO prompt" is not enough. Dispatch has two sources of intelligence and one e
 | **Rails** (deterministic code) | Validates and pins the plan, computes order, enforces leases, state machine, budgets, staleness, gates, escalation | The runtime; a model cannot bypass it |
 | **Worker profiles** (plug-in) | Bind a task kind to an inner workflow + acceptance policy + gates + helpers | Repo-owned, versioned, hash-pinned |
 
-`orchestrate <goal>` repeats one loop until the goal contract is met, a stop condition is hit, or the
+`orchestrate --harness <id> <goal>` repeats one loop until the goal contract is met, a stop condition is hit, or the
 run escalates:
 
 ```text
@@ -69,6 +79,79 @@ The adapter binds a lane to one transport (see
 Transport is an adapter detail. The orchestrator core, briefs, gates and verdicts are the same for
 every transport.
 
+## Worker profiles
+
+A worker profile is shared and harness-free. It defines what a task kind runs.
+
+- Profile files: `.agents/skills/orchestrate/profiles/<name>.md`. Frontmatter:
+
+| Field | Meaning |
+|---|---|
+| `name` | Must match the file stem `<name>`. |
+| `kinds` | Non-empty subset of `TASK_KINDS`. No kind is served by two profiles. |
+| `workflow` | Workflow the worker runs: a skill name (`swe-workflow`) or `direct`. |
+| `gates` | Gate names the lane must pass (`plan`, `pr`); empty for none. |
+| `helpers` | Read-only helper names the workflow may start (`judge-plan`, `judge-pr`); empty for none. |
+
+- An unknown kind or a kind served by two profiles -> registry error. Coverage is checked per
+  task at graph validation: a task whose kind has no serving profile, or whose `profile` does not
+  serve its `kind`, is rejected; the planner proposes a profile or escalates. A new kind is a
+  contract change (`TASK_KINDS`); a new profile for an existing kind is config only. Acceptance
+  rules stay keyed by task kind in `acceptance.ts`.
+- The registry hashes and pins each profile. The brief carries the profile reference (`name`,
+  `file`, `hash`), never a harness binding.
+
+## Harness binding config
+
+One config file per harness declares the chief and the worker for that harness and how a worker
+starts. Nothing else lives there.
+
+- Path: `.agents/skills/orchestrate/harnesses/<id>.yaml`. Files coexist, so several harnesses on
+  one machine never replace each other; `id` matches the file name.
+- Selection: `orchestrate --harness <id> <goal>`, or a skill call that names it
+  (`/orchestrate --harness freebuff <goal>`). The caller supplies the id; the chief loads that
+  file and never guesses from folders, environment or process name. No id or missing file -> stop
+  with an error.
+- Guidance: the shared chief prompt (`SKILL.md`) explains the config once: where binding files
+  live, that the file declares the chief and the worker for this harness, and that the caller
+  selects it. The binding holds no split, acceptance, gate, merge or prompt rules.
+- Worker identity: a worker learns its role from the dispatch message, never from the harness.
+  The chief (or the runner on its behalf) composes one dispatch message: the worker prompt path
+  (`worker.md`), the brief and the pinned profile reference; the adapter delivers it through
+  `worker.brief`. The `Brief` contract is unchanged. This works with predefined subagents and
+  with Freebuff, which has none.
+- Helper start mode has one owner: the binding's `helpers.mode`. The profile only lists the
+  helper names it may use; the dispatch message states the mode.
+- Roles are data, not prompt branches:
+
+| Harness | Chief (`orchestrator`) | Worker (`worker`) |
+|---|---|---|
+| Freebuff | the agent in the current Freebuff session | a fresh Freebuff TUI session via tmux (`start`, `command`) |
+| Muse | the lead account (`where: account`, `handle`) | other accounts (`handles`), reached by message |
+
+- Fields (the M2 loader validates this table):
+
+| Field | Required | Meaning |
+|---|---|---|
+| `id` | always | Must match the file name `<id>.yaml`. |
+| `transport` | always | One of `WORKER_TRANSPORTS`. `subagent` and `inline` are not worker bindings in M0-M5. |
+| `orchestrator` | always | `{ where: "current-session" }` or `{ where: "account", handle }`. |
+| `worker.start` | `session` | `tmux` (TUI in an isolated tmux server) or `cli` (headless command). |
+| `worker.command` | `session` | Command line that starts the worker. |
+| `worker.model`, `worker.effort` | optional | Model and reasoning effort the adapter sets at start (`session` only). |
+| `worker.handles` | `account` | Worker account handles; replaces `start` and `command`. |
+| `worker.brief` | always | How the dispatch message reaches the worker: `paste` (`start: tmux`), `stdin` (`start: cli`), `message` (`transport: account`). |
+| `worker.collect` | always | How the report returns: `report-file` (`session`, `account`), `stdout` (`cli`). |
+| `helpers.mode` | always | How a worker session starts read-only helpers: `subagent`, `registry` or `inline`. |
+| `timeoutMinutes` | always | Max minutes for one worker session. |
+
+Required pairs: `tmux` + `paste`, `cli` + `stdin`, `account` + `message`; `collect` is
+`report-file` for `session` and `account`, `stdout` for `cli`.
+
+- Run artifacts live in-repo under `.workflow/runs/<runId>/` (contract, events, reports, evidence).
+  A `report-file` collector reads `.workflow/runs/<runId>/reports/<laneId>.json` (worker-report
+  schema) until `timeoutMinutes`, then stops the session.
+
 ## Contracts (M0)
 
 Field names are fixed in `packages/adaptive-workflow/src/` and exported from the package root. Every
@@ -106,7 +189,7 @@ brief and returns a fresh `sessionId`; `collect` fails until the M2 `session` ru
 ## User Stories
 
 ### US1 - Goal becomes a pinned, validated contract (P1)
-1. Given a vague goal, when `orchestrate <goal>` starts, then a draft goal contract is emitted: goal,
+1. Given a vague goal, when `orchestrate --harness <id> <goal>` starts, then a draft goal contract is emitted: goal,
    non-goals, acceptance criteria, verification commands, allowed paths, stop conditions, budget, base SHA.
 2. Given the draft without human approval, no worker lane starts.
 3. Given approval, the contract is pinned by content hash. Later edits are rejected unless a human
@@ -167,8 +250,8 @@ brief and returns a fresh `sessionId`; `collect` fails until the M2 `session` ru
 
 ## Requirements
 
-- **FR-001**: Headless entry point `orchestrate <goal>` emits structured events. Harness UI is a thin
-  consumer.
+- **FR-001**: Headless entry point `orchestrate --harness <id> <goal>` emits structured events.
+  Harness UI is a thin consumer.
 - **FR-002**: Goal contract schema, content hash, human approval gate and pinning.
 - **FR-003**: Task graph schema and deterministic validator: acyclic, complete fields, lease conflict
   with a dependency rejected, concurrency budget enforced.
@@ -192,6 +275,11 @@ brief and returns a fresh `sessionId`; `collect` fails until the M2 `session` ru
   harness-agnostic. Depth stays orchestrator -> worker session -> inner subagents (read-only leaves).
 - **FR-014**: Planning model is swappable and recorded in the run; the verifier model is recorded in
   every verdict.
+- **FR-015**: Harness binding config: one YAML file per harness under
+  `.agents/skills/orchestrate/harnesses/`, selected by explicit `--harness <id>`, declaring only
+  the chief and the worker for that harness and how a worker starts (transport, orchestrator,
+  worker start/brief/collect, helpers, timeout). Worker profiles stay in the semantic core and do
+  not depend on the binding.
 
 ## Out of Scope
 
@@ -220,6 +308,4 @@ brief and returns a fresh `sessionId`; `collect` fails until the M2 `session` ru
 
 1. Which two harnesses get headless dispatch adapters first?
 2. How to score task-split quality in the backtest (rubric or ground-truth diff regions)?
-3. Where run state lives (`.workflow/runs/<id>/` in the repo vs manager state); contract and evidence
-   should be in-repo.
-4. Structured gap list vs `docs/gaps.md` (left open by spec 001).
+3. Structured gap list vs `docs/gaps.md` (left open by spec 001).
