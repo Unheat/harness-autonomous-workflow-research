@@ -141,7 +141,7 @@ starts. Nothing else lives there.
 | `worker.model`, `worker.effort` | optional | Model and reasoning effort the adapter sets at start (`session` only). |
 | `worker.handles` | `account` | Worker account handles; replaces `start` and `command`. |
 | `worker.brief` | always | How the dispatch message reaches the worker: `paste` (`start: tmux`), `stdin` (`start: cli`), `message` (`transport: account`). |
-| `worker.collect` | always | How the report returns: `report-file` (`session`, `account`), `stdout` (`cli`). |
+| `worker.collect` | always | How the report returns: `report-file` (`tmux`, `account`), `stdout` (`cli`). |
 | `helpers.mode` | always | How a worker session starts read-only helpers: `subagent`, `registry` or `inline`. |
 | `timeoutMinutes` | always | Max minutes for one worker session. |
 

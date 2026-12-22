@@ -2,33 +2,35 @@
  * Tmux session adapter (`session` transport, tmux worker start). Runs a fresh
  * TUI in an isolated tmux server, selects model/effort with the /model picker,
  * pastes one dispatch message, waits for the worker report file and tears the
- * session down.
+ * session down. One deadline covers startup, picker and collect.
  */
 
-import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { WORKER_TRANSPORTS, type DispatchHandle, type WorkerAdapter } from "./adapter.js";
+import type { DispatchHandle, WorkerAdapter } from "./adapter.js";
+import { composeDispatchMessage } from "./dispatch-message.js";
 import { requireEnum, requireNonEmptyString, requireRecord, ValidationError } from "./errors.js";
 import type { HarnessBinding } from "./harness-binding.js";
 import { createBrief, createWorkerReport, type Brief, type WorkerReport } from "./report.js";
-
-export const TMUX_SOCKET = "fb-orch";
-export const TMUX_READY_PROMPT = "Enter a coding task or / for commands";
-export const TMUX_MODEL_HINT = "choose model";
-export const TMUX_REASONING_HINT = "Enter save";
-export const TMUX_COLS = "140";
-export const TMUX_ROWS = "45";
-export const DEFAULT_POLL_INTERVAL_MS = 250;
-export const DEFAULT_READY_TIMEOUT_MS = 60_000;
-export const DEFAULT_WORKER_PROMPT = ".agents/skills/orchestrate/worker.md";
-export const MAX_PICKER_STEPS = 30;
-
-const SELECTED_MARKER = "›";
-const REPORT_DIR = ".workflow/runs";
-const SAFE_SEGMENT = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
-
-export type TmuxExec = (args: readonly string[]) => string;
+import { assertSafeSegment, reportRelativePath, runDirFor } from "./run-paths.js";
+import { spawnTmux, type TmuxExec } from "./tmux-exec.js";
+import {
+  DEFAULT_POLL_INTERVAL_MS,
+  DEFAULT_READY_TIMEOUT_MS,
+  DEFAULT_WORKER_PROMPT,
+  MAX_PICKER_STEPS,
+  TMUX_COLS,
+  TMUX_READY_PROMPT,
+  TMUX_ROWS,
+  TMUX_SOCKET,
+  isModelMenu,
+  isReadyPane,
+  isReasoningMenu,
+  matchesEffort,
+  matchesModel,
+  selectedLine,
+  statusMatches,
+} from "./tmux-tui.js";
 
 export interface TmuxAdapterOptions {
   readonly binding: HarnessBinding;
@@ -45,71 +47,9 @@ export interface TmuxAdapterOptions {
 
 interface SessionState {
   readonly brief: Brief;
-  readonly session: string;
   readonly reportPath: string;
   readonly absReportPath: string;
-}
-
-/** Default executor: runs `tmux` with the full argument list (including -L socket). */
-export function spawnTmux(args: readonly string[]): string {
-  const result = spawnSync("tmux", [...args], { encoding: "utf8" });
-  if (result.error) throw new ValidationError("INVALID_STATE", `tmux failed: ${result.error.message}`);
-  if (result.status !== 0) {
-    const detail = (result.stderr ?? "").trim();
-    throw new ValidationError(
-      "INVALID_STATE",
-      `tmux ${args.join(" ")} failed (${String(result.status)})${detail ? `: ${detail}` : ""}`,
-    );
-  }
-  return result.stdout ?? "";
-}
-
-export function composeDispatchMessage(input: {
-  workerPromptPath: string;
-  brief: Brief;
-  helpersMode: string;
-  reportPath: string;
-}): string {
-  const brief = createBrief(input.brief);
-  return [
-    "You are a lane worker.",
-    "",
-    `Read and follow this worker prompt first: ${input.workerPromptPath}`,
-    `Helpers mode: ${input.helpersMode}`,
-    `Write your worker report JSON to: ${input.reportPath}`,
-    `Pinned profile: ${brief.profile.name} (${brief.profile.file}) sha256=${brief.profile.hash}`,
-    "",
-    "Brief:",
-    JSON.stringify(brief, null, 2),
-    "",
-  ].join("\n");
-}
-
-function selectedLine(pane: string): string | undefined {
-  const line = pane.split(/\r?\n/).find((candidate) => candidate.includes(SELECTED_MARKER));
-  if (line === undefined) return undefined;
-  return line
-    .slice(line.indexOf(SELECTED_MARKER) + SELECTED_MARKER.length)
-    .replace(/[│|]\s*$/, "")
-    .trim();
-}
-
-function matchesModel(content: string | undefined, model: string): boolean {
-  return content !== undefined && content.includes(model);
-}
-
-function matchesEffort(content: string | undefined, effort: string): boolean {
-  if (content === undefined) return false;
-  const value = content.trim().toLowerCase();
-  const target = effort.trim().toLowerCase();
-  return value === target || value.startsWith(`${target} `) || value.startsWith(`${target}(`);
-}
-
-function assertSafeSegment(value: string, field: string): string {
-  if (!SAFE_SEGMENT.test(value)) {
-    throw new ValidationError("INVALID_TYPE", `${field} must be a safe path segment; got "${value}"`);
-  }
-  return value;
+  readonly deadline: number;
 }
 
 export function createTmuxSessionAdapter(options: TmuxAdapterOptions): WorkerAdapter {
@@ -138,6 +78,7 @@ export function createTmuxSessionAdapter(options: TmuxAdapterOptions): WorkerAda
   let counter = 0;
 
   const tmux = (...args: string[]): string => exec(["-L", socket, ...args]);
+  const capture = (session: string): string => tmux("capture-pane", "-t", session, "-p");
 
   function killSession(session: string): void {
     try {
@@ -147,72 +88,75 @@ export function createTmuxSessionAdapter(options: TmuxAdapterOptions): WorkerAda
     }
   }
 
+  function sendKey(session: string, key: string): void {
+    tmux("send-keys", "-t", session, key);
+  }
+
   async function waitFor(
     session: string,
     predicate: (pane: string) => boolean,
-    limitMs: number,
+    deadline: number,
     message: string,
   ): Promise<string> {
-    const deadline = now() + limitMs;
     for (;;) {
-      const pane = tmux("capture-pane", "-t", session, "-p");
+      const pane = capture(session);
       if (predicate(pane)) return pane;
       if (now() >= deadline) throw new ValidationError("INVALID_STATE", message);
       await sleep(pollIntervalMs);
     }
   }
 
-  function sendKey(session: string, key: string): void {
-    tmux("send-keys", "-t", session, key);
+  function windowDeadline(sessionDeadline: number): number {
+    return Math.min(sessionDeadline, now() + readyTimeoutMs);
   }
 
-  function typeLiteral(session: string, text: string): void {
-    tmux("send-keys", "-t", session, "-l", text);
+  async function findOption(
+    session: string,
+    match: (content: string | undefined) => boolean,
+    description: string,
+    deadline: number,
+  ): Promise<void> {
+    for (const [key, steps] of [["Down", MAX_PICKER_STEPS], ["Up", MAX_PICKER_STEPS * 2]] as const) {
+      for (let step = 0; step <= steps; step += 1) {
+        if (match(selectedLine(capture(session)))) return;
+        if (step === steps) break;
+        if (now() >= deadline) {
+          throw new ValidationError("INVALID_STATE", `worker session ${session}: timed out selecting ${description}`);
+        }
+        sendKey(session, key);
+        await sleep(pollIntervalMs);
+      }
+    }
+    throw new ValidationError("INVALID_STATE", `worker session ${session}: ${description} not found in picker`);
   }
 
-  async function chooseModel(session: string): Promise<void> {
+  async function chooseModel(session: string, deadline: number): Promise<void> {
     const model = worker.model;
     if (model === undefined) return;
-    typeLiteral(session, "/model");
+    tmux("send-keys", "-t", session, "-l", "/model");
     sendKey(session, "Enter");
     await waitFor(
       session,
-      (pane) => pane.includes(TMUX_MODEL_HINT),
-      readyTimeoutMs,
+      isModelMenu,
+      windowDeadline(deadline),
       `worker session ${session}: /model picker did not open`,
     );
-    let selected = matchesModel(selectedLine(tmux("capture-pane", "-t", session, "-p")), model);
-    for (let step = 0; !selected && step < MAX_PICKER_STEPS; step += 1) {
-      sendKey(session, "Down");
-      await sleep(pollIntervalMs);
-      selected = matchesModel(selectedLine(tmux("capture-pane", "-t", session, "-p")), model);
-    }
-    if (!selected) {
-      throw new ValidationError("INVALID_STATE", `worker session ${session}: model "${model}" not found in /model picker`);
-    }
+    await findOption(session, (content) => matchesModel(content, model), `model "${model}"`, deadline);
     if (worker.effort !== undefined) {
+      const effort = worker.effort;
       sendKey(session, "Tab");
       await waitFor(
         session,
-        (pane) => pane.includes("Reasoning") && pane.includes(TMUX_REASONING_HINT),
-        readyTimeoutMs,
+        isReasoningMenu,
+        windowDeadline(deadline),
         `worker session ${session}: reasoning picker did not open`,
       );
-      const effort = worker.effort;
-      let effortSelected = matchesEffort(selectedLine(tmux("capture-pane", "-t", session, "-p")), effort);
-      for (let step = 0; !effortSelected && step < MAX_PICKER_STEPS; step += 1) {
-        sendKey(session, "Down");
-        await sleep(pollIntervalMs);
-        effortSelected = matchesEffort(selectedLine(tmux("capture-pane", "-t", session, "-p")), effort);
-      }
-      if (!effortSelected) {
-        throw new ValidationError("INVALID_STATE", `worker session ${session}: effort "${effort}" not found in reasoning picker`);
-      }
+      await findOption(session, (content) => matchesEffort(content, effort), `effort "${effort}"`, deadline);
       sendKey(session, "Enter");
       await waitFor(
         session,
-        (pane) => pane.includes(TMUX_MODEL_HINT),
-        readyTimeoutMs,
+        isModelMenu,
+        windowDeadline(deadline),
         `worker session ${session}: model picker did not return after saving effort`,
       );
     }
@@ -220,8 +164,8 @@ export function createTmuxSessionAdapter(options: TmuxAdapterOptions): WorkerAda
     const expectedStatus = worker.effort === undefined ? model : `${model} • ${worker.effort}`;
     await waitFor(
       session,
-      (pane) => pane.includes(TMUX_READY_PROMPT) && pane.includes(expectedStatus),
-      readyTimeoutMs,
+      (pane) => statusMatches(pane, expectedStatus),
+      windowDeadline(deadline),
       `worker session ${session}: status line does not show "${expectedStatus}"`,
     );
   }
@@ -232,11 +176,12 @@ export function createTmuxSessionAdapter(options: TmuxAdapterOptions): WorkerAda
       const parsed = createBrief(brief);
       const runId = assertSafeSegment(parsed.runId, "runId");
       const laneId = assertSafeSegment(parsed.laneId, "laneId");
+      const deadline = now() + timeoutMs;
       counter += 1;
       const safeLane = laneId.replace(/[^a-zA-Z0-9_-]/g, "-");
       const session = `${sessionPrefix}-${safeLane}-${counter}`;
-      const runDir = join(root, REPORT_DIR, runId);
-      const reportPath = `${REPORT_DIR}/${runId}/reports/${laneId}.json`;
+      const runDir = runDirFor(root, runId);
+      const reportPath = reportRelativePath(runId, laneId);
       const absReportPath = join(runDir, "reports", `${laneId}.json`);
       mkdirSync(join(runDir, "reports"), { recursive: true });
       mkdirSync(join(runDir, "dispatches"), { recursive: true });
@@ -254,11 +199,11 @@ export function createTmuxSessionAdapter(options: TmuxAdapterOptions): WorkerAda
         tmux("new-session", "-d", "-s", session, "-x", TMUX_COLS, "-y", TMUX_ROWS, "-c", root, worker.command);
         await waitFor(
           session,
-          (pane) => pane.includes(TMUX_READY_PROMPT),
-          readyTimeoutMs,
+          isReadyPane,
+          windowDeadline(deadline),
           `worker session ${session} did not show "${TMUX_READY_PROMPT}"`,
         );
-        await chooseModel(session);
+        await chooseModel(session, deadline);
         tmux("load-buffer", "-b", `p-${session}`, dispatchFile);
         tmux("paste-buffer", "-p", "-b", `p-${session}`, "-t", session);
         sendKey(session, "Enter");
@@ -266,18 +211,17 @@ export function createTmuxSessionAdapter(options: TmuxAdapterOptions): WorkerAda
         killSession(session);
         throw error;
       }
-      sessions.set(session, { brief: parsed, session, reportPath, absReportPath });
+      sessions.set(session, { brief: parsed, reportPath, absReportPath, deadline });
       return Object.freeze({ transport: "session", laneId, sessionId: session });
     },
     async collect(handle: DispatchHandle): Promise<WorkerReport> {
       const raw = requireRecord(handle, "handle");
-      requireEnum(raw.transport, "handle.transport", WORKER_TRANSPORTS);
+      requireEnum(raw.transport, "handle.transport", ["session"] as const);
       const sessionId = requireNonEmptyString(raw.sessionId, "handle.sessionId");
       const state = sessions.get(sessionId);
       if (state === undefined || state.brief.laneId !== raw.laneId) {
         throw new ValidationError("INVALID_STATE", `unknown worker session: ${sessionId}`);
       }
-      const deadline = now() + timeoutMs;
       try {
         for (;;) {
           if (existsSync(state.absReportPath)) {
@@ -287,7 +231,7 @@ export function createTmuxSessionAdapter(options: TmuxAdapterOptions): WorkerAda
               if (!(error instanceof SyntaxError)) throw error;
             }
           }
-          if (now() >= deadline) {
+          if (now() >= state.deadline) {
             throw new ValidationError(
               "INVALID_STATE",
               `worker session ${sessionId} timed out waiting for report ${state.reportPath} after ${binding.timeoutMinutes} minutes`,
@@ -302,5 +246,3 @@ export function createTmuxSessionAdapter(options: TmuxAdapterOptions): WorkerAda
     },
   };
 }
-
-export type { TmuxAdapterOptions as TmuxSessionAdapterOptions };

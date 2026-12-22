@@ -5,6 +5,7 @@
  */
 
 import { deepFreeze, TASK_KINDS, type TaskKind } from "./contracts.js";
+import { normalizeRepoPath } from "./scope.js";
 import {
   requireArrayOfStrings,
   requireBoolean,
@@ -114,7 +115,7 @@ export function createTaskGraph(input: unknown): TaskGraph {
 }
 
 function normalizeLease(lease: string): string {
-  return lease.replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/+$/, "");
+  return normalizeRepoPath(lease);
 }
 
 /** True when two leases share a path or one is a directory prefix of the other. */
@@ -282,11 +283,16 @@ export function pickWithinBudget(tasks: readonly TaskNode[], concurrencyBudget: 
   return picked;
 }
 
-/** Ready tasks that can run now, within the concurrency budget and lease rules. */
-export function selectReadyTasks(graph: TaskGraph, completed: readonly string[]): TaskNode[] {
+/** Ready tasks that can run now, within budget and lease rules; `exclude` skips handled lanes. */
+export function selectReadyTasks(
+  graph: TaskGraph,
+  completed: readonly string[],
+  options: { readonly exclude?: readonly string[] } = {},
+): TaskNode[] {
   const ready = new Set(readyTaskIds(graph, completed));
+  const exclude = new Set(options.exclude ?? []);
   return pickWithinBudget(
-    graph.tasks.filter((task) => ready.has(task.id)),
+    graph.tasks.filter((task) => ready.has(task.id) && !exclude.has(task.id)),
     graph.concurrencyBudget,
   );
 }

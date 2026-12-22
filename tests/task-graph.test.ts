@@ -94,6 +94,7 @@ describe("split rule", () => {
     expect(leasesOverlap("src/a.ts", "src/b.ts")).toBe(false);
     expect(leasesOverlap("src/auth", "src/auth/token.ts")).toBe(true);
     expect(leasesOverlap("./src/a.ts", "src/a.ts/")).toBe(true);
+    expect(leasesOverlap("src/auth/../secret.ts", "src/secret.ts")).toBe(true);
   });
 
   it("validates the proposal boundary", () => {
@@ -207,6 +208,7 @@ describe("task graph validator", () => {
     expect(selectReadyTasks(graph, []).map((node) => node.id)).toEqual(["a", "c"]);
     expect(pickWithinBudget(graph.tasks.slice(0, 3), 3).map((node) => node.id)).toEqual(["a", "c"]);
     expect(selectReadyTasks(graph, ["b", "c"]).map((node) => node.id)).toEqual(["a"]);
+    expect(selectReadyTasks(graph, [], { exclude: ["a"] }).map((node) => node.id)).toEqual(["b", "c"]);
     expect(selectReadyTasks(createTaskGraph(graphOf([task("a"), task("b"), task("c")], { concurrencyBudget: 1 })), [])).toHaveLength(1);
     expect(() => pickWithinBudget([], 0)).toThrow(/concurrencyBudget/);
   });

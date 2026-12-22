@@ -14,9 +14,9 @@ never pick your task kind or scope.
 ## Scope rule
 
 Write only inside `owns`. Never modify `mustNotTouch` paths or protected paths:
-the goal contract, specs, profiles, harness bindings, run artifacts and
-`AGENTS.md`. If the work needs a path outside `owns`, stop and write a
-`blocked` report; do not widen scope yourself.
+the goal contract, specs, profiles, harness bindings, run artifacts other
+than your own report file, and `AGENTS.md`. If the work needs a path outside
+`owns`, stop and write a `blocked` report; do not widen scope yourself.
 
 ## Depth rule
 

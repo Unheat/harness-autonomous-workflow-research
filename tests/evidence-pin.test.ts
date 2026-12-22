@@ -68,9 +68,9 @@ describe("evidence head/base pins", () => {
     });
   });
 
-  it("reports unpinned records as not pinned and not pin-stale", () => {
+  it("treats unpinned records as stale when head/base pins are checked", () => {
     const unpinned = createEvidence({ id: "ev-2", kind: "diff", stageId: "s", summary: "x", inputs });
-    expect(isEvidencePinStale(unpinned, pins)).toEqual({ stale: false, changed: [], pinned: false });
+    expect(isEvidencePinStale(unpinned, pins)).toEqual({ stale: true, changed: [], pinned: false });
   });
 
   it("detects tampering of pins and validates pin input", () => {
@@ -95,8 +95,14 @@ describe("evidence head/base pins", () => {
       unknown: [],
     });
     expect(ledger.validateFresh(["ev-1", "ev-2"], inputs, { ...pins, head: "9".repeat(40) })).toEqual({
-      fresh: ["ev-2"],
-      stale: ["ev-1"],
+      fresh: [],
+      stale: ["ev-1", "ev-2"],
+      tampered: [],
+      unknown: [],
+    });
+    expect(ledger.validateFresh(["ev-1", "ev-2"], inputs, pins)).toEqual({
+      fresh: ["ev-1"],
+      stale: ["ev-2"],
       tampered: [],
       unknown: [],
     });

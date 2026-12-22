@@ -14,7 +14,7 @@ Bun (tests) and any ESM-capable TS host with `yaml`.
 - Hashing is deterministic canonical JSON (recursively key-sorted) so hashes
   pin content, never key order.
 
-## Modules (`src/)
+## Modules (`src/`)
 
 | Module               | Responsibility                                                                                                                |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -34,8 +34,14 @@ Bun (tests) and any ESM-capable TS host with `yaml`.
 | `profile-registry.ts`| Worker profile frontmatter loader, file-hash pinning and unique kind -> profile map.                                           |
 | `lane-state.ts`      | Lane state machine with retry cap escalation (`awaiting_human`).                                                               |
 | `harness-binding.ts` | One YAML binding per harness, loaded by explicit id, with required pair validation.                                            |
+| `tmux-tui.ts`        | Tmux TUI constants and pane parsing (ready prompt, model/effort selection).                                                 |
+| `tmux-exec.ts`       | Tmux process executor boundary (args include `-L <socket>`).                                                                   |
+| `dispatch-message.ts`| Compose one lane dispatch message (worker prompt, helpers mode, report path, profile, brief).                                  |
 | `tmux-adapter.ts`    | Session transport adapter: tmux start, `/model` picker, dispatch paste, report-file collect, teardown.                        |
 | `fake-adapter.ts`    | Dry-run worker adapter that records dispatches and returns valid reports.                                                      |
+| `plan.ts`            | Plan file parsing plus approved-contract and allowed-path checks.                                                              |
+| `run-paths.ts`       | One owner for `.workflow/runs/<runId>` paths, safe segments and JSON artifact writes.                                          |
+| `lane-executor.ts`   | Execute one lane: brief, dispatch, report, evidence pins, `merge.requested`; escalation and no merge.                          |
 | `runner.ts`          | Validate contract/graph, dispatch lanes within budget, pin evidence, stop at `merge_queued`.                                   |
 | `index.ts`           | Barrel export of the full public API.                                                                                          |
 

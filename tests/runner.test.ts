@@ -7,17 +7,12 @@ import { createBrief, createWorkerReport, type Brief, type WorkerReport } from "
 import { createHarnessBinding, loadHarnessBinding } from "../packages/adaptive-workflow/src/harness-binding.js";
 import { loadProfileDirectory, ORCHESTRATE_PROFILES_DIR, type ProfileRegistry } from "../packages/adaptive-workflow/src/profile-registry.js";
 import { createFakeAdapter } from "../packages/adaptive-workflow/src/fake-adapter.js";
-import {
-  loadOrchestratePlan,
-  parseOrchestratePlan,
-  runOrchestration,
-} from "../packages/adaptive-workflow/src/runner.js";
-import {
-  composeDispatchMessage,
-  createTmuxSessionAdapter,
-  TMUX_READY_PROMPT,
-  type TmuxExec,
-} from "../packages/adaptive-workflow/src/tmux-adapter.js";
+import { loadOrchestratePlan, parseOrchestratePlan } from "../packages/adaptive-workflow/src/plan.js";
+import { runOrchestration } from "../packages/adaptive-workflow/src/runner.js";
+import { createTmuxSessionAdapter } from "../packages/adaptive-workflow/src/tmux-adapter.js";
+import { composeDispatchMessage } from "../packages/adaptive-workflow/src/dispatch-message.js";
+import { TMUX_READY_PROMPT } from "../packages/adaptive-workflow/src/tmux-tui.js";
+import type { TmuxExec } from "../packages/adaptive-workflow/src/tmux-exec.js";
 import { EventLog } from "../packages/adaptive-workflow/src/events.js";
 import { isEvidencePinStale, verifyEvidenceIntegrity } from "../packages/adaptive-workflow/src/evidence.js";
 import type { DispatchHandle, WorkerAdapter } from "../packages/adaptive-workflow/src/adapter.js";
@@ -219,6 +214,13 @@ describe("runner dry-run fixtures", () => {
     ).rejects.toThrow(/does not serve kind "docs"/);
     expect(adapter.dispatched).toHaveLength(0);
     expect(existsSync(join(root, ".workflow"))).toBe(false);
+    const outside = clonePlan(oneLanePlan);
+    outside.taskGraph.tasks[0]!.owns = ["other/file.ts"];
+    await expect(
+      runOrchestration({ root, binding, plan: parseOrchestratePlan(outside), adapter, profiles, runId: "bad-lease" }),
+    ).rejects.toThrow(/outside goal contract allowedPaths/);
+    expect(adapter.dispatched).toHaveLength(0);
+    expect(existsSync(join(root, ".workflow"))).toBe(false);
   });
 
   it("rejects a draft, tampered or mismatched goal contract before dispatch", async () => {
@@ -293,6 +295,21 @@ describe("runner dry-run fixtures", () => {
     expect(failed.lanes.a?.escalation?.question).toContain("timed out");
     expect(failed.events.map((event) => event.type)).toContain("lane.escalated");
     expect(failed.evidence).toHaveLength(0);
+
+    const noEvidence = createFakeAdapter({ reports: { a: { evidenceIds: [] } } });
+    const hollow = await runOrchestration({
+      root: tempRoot(),
+      binding,
+      plan: oneLanePlan,
+      adapter: noEvidence,
+      profiles,
+      runId: "run-no-evidence",
+    });
+    expect(hollow.lanes.a?.state).toBe("awaiting_human");
+    expect(hollow.lanes.a?.escalation?.question).toContain("without commits or evidence");
+    expect(hollow.evidence).toHaveLength(0);
+    expect(hollow.report.items[0]?.outcome).toBe("remaining");
+    expect(hollow.events.map((event) => event.type)).not.toContain("merge.requested");
   });
 });
 
@@ -531,16 +548,18 @@ describe("tmux session adapter", () => {
     const root = tempRoot();
     const fake = createFakeTmux();
     let clock = 0;
+    let fastForward = false;
     const adapter = createTmuxSessionAdapter({
       binding: createHarnessBinding({ ...binding, timeoutMinutes: 1 }),
       root,
       exec: fake.exec,
-      sleep: async () => {
-        clock += 60_000;
+      sleep: async (ms) => {
+        clock += fastForward ? 60_000 : ms;
       },
       now: () => clock,
     });
     const handle = await adapter.dispatch(adapterBrief());
+    fastForward = true;
     await expect(adapter.collect(handle)).rejects.toThrow(/timed out waiting for report/);
     expect(fake.killed).toContain(handle.sessionId);
 

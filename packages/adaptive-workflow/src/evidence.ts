@@ -131,12 +131,12 @@ export function verifyEvidenceIntegrity(record: EvidenceRecord): boolean {
   );
 }
 
-/** Compare the record's head/base pins with current commits; any change is stale. */
+/** Compare head/base pins with current commits; a change or missing pins are stale. */
 export function isEvidencePinStale(record: EvidenceRecord, currentPins: unknown): EvidencePinStaleness {
   const raw = requireRecord(currentPins, "currentPins");
   const head = requireNonEmptyString(raw.head, "currentPins.head");
   const base = requireNonEmptyString(raw.base, "currentPins.base");
-  if (!record.pins) return { stale: false, changed: [], pinned: false };
+  if (!record.pins) return { stale: true, changed: [], pinned: false };
   const changed: ("head" | "base")[] = [];
   if (record.pins.head !== head) changed.push("head");
   if (record.pins.base !== base) changed.push("base");

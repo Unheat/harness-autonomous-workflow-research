@@ -19,7 +19,29 @@ describe("scope path helpers", () => {
     expect(pathWithin("src/auth/token.ts", "src/auth")).toBe(true);
     expect(pathWithin("src/auth", "src/auth")).toBe(true);
     expect(pathWithin("src/authority.ts", "src/auth")).toBe(false);
+    expect(pathWithin("src/auth/token.ts", ".")).toBe(true);
     expect(() => pathWithin("", "src")).toThrow(/non-empty/);
+  });
+
+  it("resolves dot segments and rejects paths that escape the repository", () => {
+    expect(normalizeRepoPath("src/auth/../secret.ts")).toBe("src/secret.ts");
+    const escaped = checkScope(["src/auth/../secret.ts"], { owns: ["src/auth"], mustNotTouch: [] });
+    expect(escaped.ok).toBe(false);
+    expect(escaped.violations).toEqual([{ file: "src/secret.ts", rule: "outside-lease" }]);
+    const forbidden = checkScope(["src/auth/../secret.ts"], {
+      owns: ["src/auth", "src/secret.ts"],
+      mustNotTouch: ["src/secret.ts"],
+    });
+    expect(forbidden.violations[0]).toEqual({
+      file: "src/secret.ts",
+      rule: "must-not-touch",
+      matchedPath: "src/secret.ts",
+    });
+    const protectedHit = checkScope(["src/../AGENTS.md"], { owns: ["src"], mustNotTouch: [] });
+    expect(protectedHit.violations[0]).toEqual({ file: "AGENTS.md", rule: "protected", matchedPath: "AGENTS.md" });
+    expect(() => normalizeRepoPath("../outside.ts")).toThrow(/escapes the repository/);
+    expect(() => normalizeRepoPath("/etc/passwd")).toThrow(/repo-relative/);
+    expect(() => checkScope(["../outside.ts"], rule)).toThrow(/escapes/);
   });
 });
 

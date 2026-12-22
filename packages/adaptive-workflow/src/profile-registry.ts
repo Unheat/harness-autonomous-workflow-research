@@ -16,7 +16,7 @@ import {
   requireRecord,
   ValidationError,
 } from "./errors.js";
-import { inputHash } from "./hash.js";
+import { sha256Hex } from "./hash.js";
 import type { ProfileRef } from "./report.js";
 
 export const ORCHESTRATE_PROFILES_DIR = ".agents/skills/orchestrate/profiles";
@@ -103,7 +103,7 @@ export function parseProfile(text: string, options: { file?: string; stem?: stri
   return normalizeProfile({
     name,
     file: options.file ?? `${name}.md`,
-    hash: inputHash(text),
+    hash: sha256Hex(text),
     kinds: meta.kinds,
     workflow: meta.workflow,
     gates: meta.gates,

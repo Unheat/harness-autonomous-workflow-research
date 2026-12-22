@@ -11,7 +11,7 @@ import {
   type WorkerProfile,
 } from "../packages/adaptive-workflow/src/profile-registry.js";
 import { TASK_KINDS } from "../packages/adaptive-workflow/src/contracts.js";
-import { inputHash } from "../packages/adaptive-workflow/src/hash.js";
+import { sha256Hex } from "../packages/adaptive-workflow/src/hash.js";
 import { ValidationError } from "../packages/adaptive-workflow/src/errors.js";
 
 function profileText(overrides: Record<string, string> = {}): string {
@@ -47,7 +47,7 @@ describe("profile files", () => {
     expect(profile.workflow).toBe("swe-workflow");
     expect(profile.gates).toEqual(["plan", "pr"]);
     expect(profile.helpers).toEqual(["judge-plan", "judge-pr"]);
-    expect(profile.hash).toBe(inputHash(text));
+    expect(profile.hash).toBe(sha256Hex(text));
     expect(Object.isFrozen(profile)).toBe(true);
     expect(Object.isFrozen(profile.kinds)).toBe(true);
   });
@@ -138,7 +138,7 @@ describe("repo worker profiles", () => {
     expect(code.workflow).toBe("swe-workflow");
     expect(code.gates).toEqual(["plan", "pr"]);
     expect(code.helpers).toEqual(["judge-plan", "judge-pr"]);
-    expect(code.hash).toBe(inputHash(readFileSync(join(repoRoot, code.file), "utf8")));
+    expect(code.hash).toBe(sha256Hex(readFileSync(join(repoRoot, code.file), "utf8")));
     const direct = registry.resolveKind("docs");
     expect(direct.name).toBe("direct");
     expect(direct.kinds).toEqual(["docs", "research"]);

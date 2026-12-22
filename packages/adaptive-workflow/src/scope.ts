@@ -4,6 +4,7 @@
  * run artifacts, specs and policy).
  */
 
+import { posix } from "node:path";
 import { deepFreeze } from "./contracts.js";
 import {
   requireArrayOfStrings,
@@ -35,13 +36,15 @@ export interface ScopeCheckResult {
 }
 
 export function normalizeRepoPath(path: string): string {
-  const text = requireNonEmptyString(path, "path");
-  const normalized = text
-    .replace(/\\/g, "/")
-    .replace(/^(\.\/)+/, "")
-    .replace(/\/+/g, "/")
-    .replace(/\/+$/, "");
+  const raw = requireNonEmptyString(path, "path").replace(/\\/g, "/");
+  if (raw.startsWith("/")) {
+    throw new ValidationError("INVALID_TYPE", `path must be repo-relative: ${path}`);
+  }
+  const normalized = posix.normalize(raw).replace(/\/+$/, "");
   if (normalized.length === 0) throw new ValidationError("EMPTY_VALUE", "path is empty after normalization");
+  if (normalized === ".." || normalized.startsWith("../")) {
+    throw new ValidationError("INVALID_TYPE", `path escapes the repository: ${path}`);
+  }
   return normalized;
 }
 
@@ -49,6 +52,7 @@ export function normalizeRepoPath(path: string): string {
 export function pathWithin(path: string, root: string): boolean {
   const left = normalizeRepoPath(path);
   const right = normalizeRepoPath(root);
+  if (right === ".") return true;
   return left === right || left.startsWith(`${right}/`);
 }
 
