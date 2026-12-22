@@ -21,14 +21,14 @@ Plan: [plan.md](plan.md). Spec: [spec.md](spec.md).
 - [x] T012 Lane state machine and retry cap
 - [x] T013 M1 tests in `tests/{task-graph,scope,events,evidence-pin,profile-registry,report}.test.ts`
 
-## M2 prompts and runner
+## M2 prompts and runner (done)
 
-- [ ] T014 Shared chief prompt (`SKILL.md`) and worker prompt (`worker.md`); harness-free; chief prompt explains the binding file and how a worker is told its role
-- [ ] T015 Worker profiles `swe-workflow` (`bug`, `feature`, `refactor`) and `direct` (`docs`, `research`) with `kinds` frontmatter
-- [ ] T016 Harness binding loader (`harness-binding.ts`), `harnesses/freebuff.yaml`, explicit `--harness <id>`; chief loads only the named file
-- [ ] T017 Freebuff tmux session runner behind `WorkerAdapter`: start session, set model/effort, paste brief, collect report file with timeout, teardown
-- [ ] T018 Fake adapter and dry-run fixtures: one-lane and two-lane; invalid graph never dispatched; report and pinned evidence
-- [ ] T019 M2 tests in `tests/{harness-binding,runner}.test.ts`
+- [x] T014 Shared chief prompt (`SKILL.md`) and worker prompt (`worker.md`); harness-free; chief prompt explains the binding file and how a worker is told its role
+- [x] T015 Worker profiles `swe-workflow` (`bug`, `feature`, `refactor`) and `direct` (`docs`, `research`) with `kinds` frontmatter
+- [x] T016 Harness binding loader (`harness-binding.ts`), `harnesses/freebuff.yaml`, explicit `--harness <id>`; chief loads only the named file
+- [x] T017 Freebuff tmux session runner behind `WorkerAdapter`: start session, set model/effort, paste brief, collect report file with timeout, teardown
+- [x] T018 Fake adapter and dry-run fixtures: one-lane and two-lane; invalid graph never dispatched; report and pinned evidence
+- [x] T019 M2 tests in `tests/{harness-binding,runner}.test.ts`
 
 ## M3-M6
 

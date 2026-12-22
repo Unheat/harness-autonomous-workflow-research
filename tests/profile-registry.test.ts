@@ -1,14 +1,16 @@
 import { describe, expect, it } from "bun:test";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import {
   loadProfileDirectory,
   loadProfileFile,
+  ORCHESTRATE_PROFILES_DIR,
   parseProfile,
   ProfileRegistry,
   type WorkerProfile,
 } from "../packages/adaptive-workflow/src/profile-registry.js";
+import { TASK_KINDS } from "../packages/adaptive-workflow/src/contracts.js";
 import { inputHash } from "../packages/adaptive-workflow/src/hash.js";
 import { ValidationError } from "../packages/adaptive-workflow/src/errors.js";
 
@@ -121,5 +123,30 @@ describe("ProfileRegistry", () => {
     expect(() => registry.register(base("code", ["docs"]))).toThrow(/duplicate profile name/);
     expect(() => registry.register(base("other", ["feature", "docs"]))).toThrow(/served by two profiles: code and other/);
     expect(() => registry.register({ ...base("bad", ["docs"]), name: "" })).toThrow(/profile.name/);
+  });
+});
+
+describe("repo worker profiles", () => {
+  it("loads the shared swe-workflow and direct profiles with unique kind coverage", () => {
+    const repoRoot = resolve(import.meta.dir, "..");
+    const registry = loadProfileDirectory(join(repoRoot, ORCHESTRATE_PROFILES_DIR), { relativeTo: repoRoot });
+    expect(registry.list().map((profile) => profile.name)).toEqual(["direct", "swe-workflow"]);
+    const code = registry.resolveKind("bug");
+    expect(code.name).toBe("swe-workflow");
+    expect(code.file).toBe(".agents/skills/orchestrate/profiles/swe-workflow.md");
+    expect(code.kinds).toEqual(["bug", "feature", "refactor"]);
+    expect(code.workflow).toBe("swe-workflow");
+    expect(code.gates).toEqual(["plan", "pr"]);
+    expect(code.helpers).toEqual(["judge-plan", "judge-pr"]);
+    expect(code.hash).toBe(inputHash(readFileSync(join(repoRoot, code.file), "utf8")));
+    const direct = registry.resolveKind("docs");
+    expect(direct.name).toBe("direct");
+    expect(direct.kinds).toEqual(["docs", "research"]);
+    expect(direct.workflow).toBe("direct");
+    expect(direct.gates).toEqual([]);
+    expect(direct.helpers).toEqual([]);
+    for (const kind of TASK_KINDS) {
+      expect(registry.resolveKind(kind).name).toBe(["bug", "feature", "refactor"].includes(kind) ? "swe-workflow" : "direct");
+    }
   });
 });

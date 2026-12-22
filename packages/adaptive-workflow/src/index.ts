@@ -14,3 +14,7 @@ export * from "./events.js";
 export * from "./adapter.js";
 export * from "./profile-registry.js";
 export * from "./lane-state.js";
+export * from "./harness-binding.js";
+export * from "./fake-adapter.js";
+export * from "./tmux-adapter.js";
+export * from "./runner.js";

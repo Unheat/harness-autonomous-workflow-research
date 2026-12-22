@@ -1,0 +1,91 @@
+{
+  "goalContract": {
+    "id": "goal-two-lane",
+    "goal": "Add a greeting helper and its docs",
+    "nonGoals": [
+      "No UI changes"
+    ],
+    "acceptanceCriteria": [
+      "Greeting helper returns the expected text",
+      "Greeting doc covers usage"
+    ],
+    "verificationCommands": [
+      "bun test tests/greeting.test.ts",
+      "test -f docs/greeting.md"
+    ],
+    "allowedPaths": [
+      "src",
+      "docs"
+    ],
+    "stopConditions": [
+      "Budget spent",
+      "Worker blocked"
+    ],
+    "budget": {
+      "maxUsd": 5,
+      "maxMinutes": 30
+    },
+    "baseSha": "1111111111111111111111111111111111111111",
+    "version": 1,
+    "contentHash": "5553d5846d88fb6bd79ce72bcd3339eb1ad6cd87833729ff6aa9f77ff0943036",
+    "approval": {
+      "approvedBy": "human:eval",
+      "approvedAt": "2026-12-21T00:00:00Z",
+      "contentHash": "5553d5846d88fb6bd79ce72bcd3339eb1ad6cd87833729ff6aa9f77ff0943036",
+      "version": 1
+    }
+  },
+  "taskGraph": {
+    "goalContractHash": "5553d5846d88fb6bd79ce72bcd3339eb1ad6cd87833729ff6aa9f77ff0943036",
+    "revision": 1,
+    "concurrencyBudget": 2,
+    "tasks": [
+      {
+        "id": "a",
+        "kind": "feature",
+        "profile": "swe-workflow",
+        "title": "Greeting helper",
+        "objective": "Add src/greeting.ts with the greeting helper",
+        "dependsOn": [],
+        "owns": [
+          "src/greeting.ts"
+        ],
+        "mustNotTouch": [
+          "specs/"
+        ],
+        "acceptanceCriteria": [
+          "Greeting helper returns the expected text"
+        ],
+        "verificationCommands": [
+          "bun test tests/greeting.test.ts"
+        ],
+        "stopCondition": "Budget spent",
+        "doneCondition": "Greeting helper passes its test",
+        "baseCommit": "1111111111111111111111111111111111111111"
+      },
+      {
+        "id": "b",
+        "kind": "docs",
+        "profile": "direct",
+        "title": "Greeting docs",
+        "objective": "Document the greeting helper in docs/greeting.md",
+        "dependsOn": [],
+        "owns": [
+          "docs/greeting.md"
+        ],
+        "mustNotTouch": [
+          "specs/"
+        ],
+        "acceptanceCriteria": [
+          "Greeting doc covers usage"
+        ],
+        "verificationCommands": [
+          "test -f docs/greeting.md"
+        ],
+        "stopCondition": "Budget spent",
+        "doneCondition": "Greeting doc exists and covers usage",
+        "baseCommit": "1111111111111111111111111111111111111111"
+      }
+    ]
+  }
+}

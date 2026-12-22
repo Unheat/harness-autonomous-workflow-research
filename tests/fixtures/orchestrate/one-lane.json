@@ -1,0 +1,65 @@
+{
+  "goalContract": {
+    "id": "goal-one-lane",
+    "goal": "Add a greeting helper",
+    "nonGoals": [
+      "No UI changes"
+    ],
+    "acceptanceCriteria": [
+      "Greeting helper returns the expected text"
+    ],
+    "verificationCommands": [
+      "bun test tests/greeting.test.ts"
+    ],
+    "allowedPaths": [
+      "src"
+    ],
+    "stopConditions": [
+      "Budget spent",
+      "Worker blocked"
+    ],
+    "budget": {
+      "maxUsd": 5,
+      "maxMinutes": 30
+    },
+    "baseSha": "1111111111111111111111111111111111111111",
+    "version": 1,
+    "contentHash": "6fdb771dab1674456778098d4042e54a57ae2535bca7d649519aeff2028b39b2",
+    "approval": {
+      "approvedBy": "human:eval",
+      "approvedAt": "2026-12-21T00:00:00Z",
+      "contentHash": "6fdb771dab1674456778098d4042e54a57ae2535bca7d649519aeff2028b39b2",
+      "version": 1
+    }
+  },
+  "taskGraph": {
+    "goalContractHash": "6fdb771dab1674456778098d4042e54a57ae2535bca7d649519aeff2028b39b2",
+    "revision": 1,
+    "concurrencyBudget": 2,
+    "tasks": [
+      {
+        "id": "a",
+        "kind": "feature",
+        "profile": "swe-workflow",
+        "title": "Greeting helper",
+        "objective": "Add src/greeting.ts with the greeting helper",
+        "dependsOn": [],
+        "owns": [
+          "src/greeting.ts"
+        ],
+        "mustNotTouch": [
+          "specs/"
+        ],
+        "acceptanceCriteria": [
+          "Greeting helper returns the expected text"
+        ],
+        "verificationCommands": [
+          "bun test tests/greeting.test.ts"
+        ],
+        "stopCondition": "Budget spent",
+        "doneCondition": "Greeting helper passes its test",
+        "baseCommit": "1111111111111111111111111111111111111111"
+      }
+    ]
+  }
+}

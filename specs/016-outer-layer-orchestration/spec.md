@@ -2,7 +2,7 @@
 
 **Feature Branch**: `016-outer-layer-orchestration`
 **Created**: 2026-12-18
-**Status**: In progress (M0 contracts implemented; M1 next)
+**Status**: In progress (M0-M2 implemented; M3 eval assets next)
 **Input**: "The main thing about this repo is system thinking and dispatch task. How to make an orchestrator
 intelligent enough, like a CEO, to know what to spawn and how to divide tasks, and auto-spawn workflows that
 are hard to be broken?" Built on spec 008 vocabulary (`orchestrate`, worker, lane, helper, gate, brief,
@@ -146,7 +146,7 @@ starts. Nothing else lives there.
 | `timeoutMinutes` | always | Max minutes for one worker session. |
 
 Required pairs: `tmux` + `paste`, `cli` + `stdin`, `account` + `message`; `collect` is
-`report-file` for `session` and `account`, `stdout` for `cli`.
+`report-file` for `tmux` and `account`, `stdout` for `cli`.
 
 - Run artifacts live in-repo under `.workflow/runs/<runId>/` (contract, events, reports, evidence).
   A `report-file` collector reads `.workflow/runs/<runId>/reports/<laneId>.json` (worker-report

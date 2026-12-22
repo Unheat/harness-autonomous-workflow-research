@@ -1,19 +1,20 @@
 # adaptive-workflow
 
 Self-contained, typed TypeScript contracts for an adaptive, evidence-first
-workflow engine. Pure domain library: zero runtime dependencies, no model
-calls, no network. Runs on Bun (tests) and any ESM-capable TS host.
+workflow engine. Pure TypeScript library: no model calls, no network. Runs on
+Bun (tests) and any ESM-capable TS host with `yaml`.
 
 ## Provenance
 
 - All code in this package is original, written for this repository.
 - No third-party or copied source (explicitly: nothing taken from CodePath or
-  any unlicensed material). Only dependency is Node/Bun's built-in
-  `node:crypto` for SHA-256.
+  any unlicensed material). Runtime dependencies are Node/Bun built-ins
+  (`node:crypto`, `node:fs`, `node:path`, `node:child_process`) and `yaml` for
+  profile frontmatter and harness binding files.
 - Hashing is deterministic canonical JSON (recursively key-sorted) so hashes
   pin content, never key order.
 
-## Modules (`src/`, all < 200 lines)
+## Modules (`src/)
 
 | Module               | Responsibility                                                                                                                |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -27,8 +28,15 @@ calls, no network. Runs on Bun (tests) and any ESM-capable TS host.
 | `goal-contract.ts`   | Goal contract draft, content-hash pinning, human approval record, unapproved-edit rejection.                                  |
 | `task-graph.ts`      | Task node and task graph shapes, lease overlap check, split rule (`decideSplit`).                                              |
 | `report.ts`          | Brief, worker report (`done`/`blocked`/`stopped`) and run report (achieved/remaining/waived) schemas.                         |
-| `events.ts`          | Workflow event schema and event types for the append-only log.                                                               |
+| `events.ts`          | Workflow event schema and event types; append-only `EventLog` with monotonic 1-based `seq`.                                    |
 | `adapter.ts`         | Worker transport list, async `dispatch(brief)` / `collect(handle)` boundary and M0 stub.                                      |
+| `scope.ts`           | Diff scope check against `owns`, `mustNotTouch` and protected paths.                                                           |
+| `profile-registry.ts`| Worker profile frontmatter loader, file-hash pinning and unique kind -> profile map.                                           |
+| `lane-state.ts`      | Lane state machine with retry cap escalation (`awaiting_human`).                                                               |
+| `harness-binding.ts` | One YAML binding per harness, loaded by explicit id, with required pair validation.                                            |
+| `tmux-adapter.ts`    | Session transport adapter: tmux start, `/model` picker, dispatch paste, report-file collect, teardown.                        |
+| `fake-adapter.ts`    | Dry-run worker adapter that records dispatches and returns valid reports.                                                      |
+| `runner.ts`          | Validate contract/graph, dispatch lanes within budget, pin evidence, stop at `merge_queued`.                                   |
 | `index.ts`           | Barrel export of the full public API.                                                                                          |
 
 ## Core guarantees

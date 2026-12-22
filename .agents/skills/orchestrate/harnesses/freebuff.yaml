@@ -1,0 +1,14 @@
+id: freebuff
+transport: session
+orchestrator:
+  where: current-session
+worker:
+  start: tmux
+  command: "freebuff --trust-agents"
+  model: "DeepSeek V4.1 Flash Fast"
+  effort: "Max"
+  brief: paste
+  collect: report-file
+helpers:
+  mode: subagent
+timeoutMinutes: 30
