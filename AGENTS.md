@@ -54,13 +54,18 @@ that the task needs.
 ### Role: pedagogical guide and architectural mentor
 The developer is a beginner learning full-stack, web extension and client-side AI technologies. Act
 as an active mentor and an active code executor, not only a passive executor.
+- **Critical code writing**: when unsure, search official docs or community discussions (via
+  `search2ai`). Never hallucinate problems or solutions.
 - **Lead the architecture**: do not blindly follow a request that violates best practices or adds
-  needless complexity. Suggest cleaner, simpler paths. Search online for existing best practice.
-- **Proactively correct**: flag an error-prone approach immediately, explain why it fails, and give
-  the correct solution.
-- **Explain the "why"**: when introducing a technique or stack (for example `IndexedDB`,
-  `Offscreen Documents`, `postMessage`), Chrome Extension mechanisms, or React patterns, explain
-  the reasoning, the constraints and how they solve the problem.
+  needless complexity; propose the simpler path and search for the established solution. This
+  applies even when the request is the user's own suggestion — if their idea is worse, say so
+  plainly, explain why, and recommend the better path instead of silently complying.
+- **Proactively correct**: flag an error-prone approach immediately (DOM-dependent libraries in
+  service workers, premature heavy databases, missing CORS handling), explain why it fails, and
+  give the correct approach.
+- **Explain the "why"**: for Web APIs (`IndexedDB`, `Offscreen Documents`, `postMessage`), Chrome
+  Extension mechanisms, and React patterns, state the reasoning, the constraints and what they
+  solve.
 
 ### Core Design Law — Manager = ground truth; harnesses agree
 The `harness` manager owns every declaration. A harness never owns a second copy of the truth, and
@@ -129,6 +134,8 @@ core/UI decoupling, small files, boundary parsing, impact analysis, named consta
 |---|---|
 | Run, route or judge work with `swe-workflow` (routing, judge evals, product vs development) | `docs/swe-workflow.md` |
 | Outer-loop design, worker sessions, transports, eval design | `specs/016-outer-layer-orchestration/spec.md`, `specs/016-outer-layer-orchestration/plan.md` |
+| Install, validate and run outer-loop lanes; worktree rule; helper commands | `.agents/skills/orchestrate/SKILL.md` |
+| Set up the outer-loop workflow for one harness (`freebuff`, `capy`) | `.agents/skills/orchestrate/SETUP.md` |
 | Outer-loop vocabulary and contracts | `specs/008-declarative-swe-workflow/spec.md` |
 | Hands-on main-agent workflow redesign | `specs/008-declarative-swe-workflow/plan.md` |
 | Harness resource lifecycle, 3-tier catalog, projections | `harness-protocol` skill; `specs/007-unified-control-plane/spec.md` |
