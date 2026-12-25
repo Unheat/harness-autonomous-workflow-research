@@ -85,6 +85,9 @@ Detection is by marker, not by server name: a user's own server called `hindsigh
 definition survives as a label-free **fallback** for hosts with no native wiring. Per-harness labels now come from
 the installer's own entries (`cursor-cli`, `codex`, …), which are correct by construction.
 
+**Intentional removal (2026-12-24).** The user removed the hub `hindsight` entry themselves on purpose — do not
+re-add it to `.mcp.json` or treat its absence as drift.
+
 **Stale second copies in `~/.mcp.json` (home) — found and removed 2026-11-21.** An old-scheme
 `install zcode` had written the hindsight MCP there; the published contract for ZCode is three hooks plus
 `mcp.servers.hindsight`, both in `~/.zcode/cli/config.json`, with the companion skill in `~/.zcode/skills`. With
