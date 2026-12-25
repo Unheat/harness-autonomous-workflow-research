@@ -17,6 +17,10 @@ def read(relative):
     return (ROOT / relative).read_text()
 
 
+def flat(text):
+    return " ".join(text.split())
+
+
 def frontmatter(text):
     parts = text.split("---\n", 2)
     if len(parts) < 3 or parts[0] != "":
@@ -111,6 +115,56 @@ class RepoWiring(unittest.TestCase):
         self.assertEqual(meta.get("name"), "sdd-worker")
         denied = {tool.strip() for tool in meta.get("disallowedTools", "").split(",")}
         self.assertTrue({"Agent", "Skill"} <= denied)
+
+    def test_outer_loop_setup_assets(self):
+        setup = read(".agents/skills/orchestrate/SETUP.md")
+        for relative in (
+            ".agents/skills/orchestrate/harnesses/freebuff.yaml",
+            ".agents/skills/orchestrate/harnesses/capy.yaml",
+            "docs/research/2026-12-24-capy-thread-captain-orchestration.md",
+        ):
+            with self.subTest(asset=relative):
+                self.assertTrue((ROOT / relative).is_file(), f"missing asset: {relative}")
+        setup_flat = flat(setup)
+        for needle in (
+            "Decision needed",
+            "Setup report",
+            "SETUP.md",
+            "already set up",
+            "set up with user action pending",
+            "profile skills",
+            "install --target",
+            "Two harnesses in one workspace",
+            "do not open or compare other harness bindings",
+            "active harness",
+        ):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, setup_flat)
+        freebuff = read(".agents/skills/orchestrate/harnesses/freebuff.yaml")
+        capy = read(".agents/skills/orchestrate/harnesses/capy.yaml")
+        self.assertIn("mode: session", freebuff)
+        self.assertIn("start: thread", capy)
+        self.assertIn("mode: subagent", capy)
+        worker = flat(read(".agents/skills/orchestrate/worker.md"))
+        for needle in (
+            "Helper requests",
+            "Helper results",
+            "`session`",
+            "independent judge",
+            "Do not read harness binding files",
+        ):
+            with self.subTest(worker_needle=needle):
+                self.assertIn(needle, worker)
+        chief = flat(read(".agents/skills/orchestrate/SKILL.md"))
+        for needle in (
+            "One workspace can hold bindings for several harnesses",
+            "Read only",
+            "never fall back",
+            "active harness",
+            "/orchestrate --harness capy <goal>",
+        ):
+            with self.subTest(chief_needle=needle):
+                self.assertIn(needle, chief)
 
     def test_installed_workflow_skills_are_complete(self):
         for name in ("swe-workflow", "judge-plan", "judge-pr"):

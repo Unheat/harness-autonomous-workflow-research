@@ -55,6 +55,19 @@ describe("brief", () => {
     expect(() => createBrief({ ...brief, owns: [] })).toThrow(/owns/);
     expect(() => createBrief({ ...brief, outputFormat: "" })).toThrow(/outputFormat/);
   });
+
+  it("accepts optional branch and worktreePath together", () => {
+    const withWorkspace = {
+      ...brief,
+      branch: "workflow/run-1/lane-1",
+      worktreePath: "/tmp/worktrees/run-1/lane-1",
+    };
+    const parsed = createBrief(withWorkspace);
+    expect(parsed).toEqual(withWorkspace);
+    expect(Object.isFrozen(parsed)).toBe(true);
+    expect(() => createBrief({ ...brief, branch: "workflow/run-1/lane-1" })).toThrow(/together/);
+    expect(() => createBrief({ ...brief, worktreePath: "/tmp/worktrees/lane-1" })).toThrow(/together/);
+  });
 });
 
 describe("worker report", () => {

@@ -2,7 +2,7 @@
 
 **Feature Branch**: `016-outer-layer-orchestration`
 **Created**: 2026-12-18
-**Status**: In progress (M0-M2 implemented; M3 eval assets next)
+**Status**: In progress (M0-M2, install, lane worktrees, docs pilot, CEO-driven Freebuff code pilot, helper-session workaround with live Freebuff helper pilot, Freebuff and Capy bindings and setup skill done; M3 eval assets next)
 **Input**: "The main thing about this repo is system thinking and dispatch task. How to make an orchestrator
 intelligent enough, like a CEO, to know what to spawn and how to divide tasks, and auto-spawn workflows that
 are hard to be broken?" Built on spec 008 vocabulary (`orchestrate`, worker, lane, helper, gate, brief,
@@ -126,7 +126,8 @@ starts. Nothing else lives there.
 
 | Harness | Chief (`orchestrator`) | Worker (`worker`) |
 |---|---|---|
-| Freebuff | the agent in the current Freebuff session | a fresh Freebuff TUI session via tmux (`start`, `command`) |
+| Freebuff | the agent in the current Freebuff session | a fresh Freebuff TUI session via tmux (`start: tmux`, `command`) |
+| Capy | one Captain for the project (`where: account`, `handle`) | a fresh crew thread the Captain starts (`start: thread`), reached by message |
 | Muse | the lead account (`where: account`, `handle`) | other accounts (`handles`), reached by message |
 
 - Fields (the M2 loader validates this table):
@@ -136,21 +137,74 @@ starts. Nothing else lives there.
 | `id` | always | Must match the file name `<id>.yaml`. |
 | `transport` | always | One of `WORKER_TRANSPORTS`. `subagent` and `inline` are not worker bindings in M0-M5. |
 | `orchestrator` | always | `{ where: "current-session" }` or `{ where: "account", handle }`. |
-| `worker.start` | `session` | `tmux` (TUI in an isolated tmux server) or `cli` (headless command). |
+| `worker.start` | `session` or `account` | `tmux` (TUI in an isolated tmux server) or `cli` (headless command) for `session`; `thread` (fresh worker thread the chief starts) for `account`. |
 | `worker.command` | `session` | Command line that starts the worker. |
 | `worker.model`, `worker.effort` | optional | Model and reasoning effort the adapter sets at start (`session` only). |
-| `worker.handles` | `account` | Worker account handles; replaces `start` and `command`. |
+| `worker.handles` | `account` without `start` | Pre-existing worker account handles; cannot combine with `worker.start: thread`. |
 | `worker.brief` | always | How the dispatch message reaches the worker: `paste` (`start: tmux`), `stdin` (`start: cli`), `message` (`transport: account`). |
 | `worker.collect` | always | How the report returns: `report-file` (`tmux`, `account`), `stdout` (`cli`). |
-| `helpers.mode` | always | How a worker session starts read-only helpers: `subagent`, `registry` or `inline`. |
+| `helpers.mode` | always | How a worker runs read-only helpers: `subagent`, `registry`, `session` (fresh helper session through the orchestrator exchange) or `inline` (self-audit only, not an independent judge). |
 | `timeoutMinutes` | always | Max minutes for one worker session. |
 
-Required pairs: `tmux` + `paste`, `cli` + `stdin`, `account` + `message`; `collect` is
+Required pairs: `tmux` + `paste`, `cli` + `stdin`, `thread`/`handles` + `message`; `collect` is
 `report-file` for `tmux` and `account`, `stdout` for `cli`.
+
+### Helper mode `session` (Freebuff workaround)
+
+The Freebuff CLI 0.2.39 worker exposes no subagent tool. With `helpers.mode: session` the adapter creates
+`.workflow/runs/<runId>/helpers/<laneId>/{requests,results,dispatches}/` and the dispatch message gives
+the worker the requests and results dirs. For each helper the profile lists, the worker writes one
+request JSON atomically: `{"helper":"judge-plan","prompt":"..."}`. During `collect` the tmux adapter
+starts one fresh helper session per request in the lane worktree (same model/effort picker, separate tmux
+session), pastes a helper dispatch with the helper skill path, lane brief and result path, waits for the
+result JSON (`verdict: accept|reject`, or `error`), checks git-visible worktree non-mutation, and kills
+the helper session. A missing helper skill, invalid request or timed-out helper writes an `error` result;
+a helper that changes the worktree has its verdict discarded. Helper sessions run one at a time.
+Known limits: the worktree check reads git status/HEAD (ignored-file content changes are not seen); the
+judge is the same model family as the worker; quota is charged as run time x model rate (Flash Fast = 3x,
+rounded to the minute), not a flat fee per session.
+
+### Capy mapping
+
+On Capy one Captain per project is the chief (`transport: account`, `orchestrator: { where: account,
+handle: captain }`); each lane is a fresh crew thread (`worker.start: thread`, `brief: message`,
+`collect: report-file`); profile helpers are thread subagents (`helpers.mode: subagent`), default nesting
+depth 3 (Settings -> Threads, range 1-8). Captain Drive (`AGENTS.md`, `CREW.md`, `NOTES.md`, `skills/`)
+is app-managed; repo skills load from `.agents/skills` on the branch the thread starts from. The local
+runner supports the `session` transport only: a real `run --harness capy` stops with a clear message,
+while `--dry-run` works; the Captain runs the loop natively from `SKILL.md`.
 
 - Run artifacts live in-repo under `.workflow/runs/<runId>/` (contract, events, reports, evidence).
   A `report-file` collector reads `.workflow/runs/<runId>/reports/<laneId>.json` (worker-report
   schema) until `timeoutMinutes`, then stops the session.
+
+## In-project install and lane worktrees
+
+Install behaves like a skill plug-in: copy `.agents/skills/orchestrate/` (including the setup guide
+`SETUP.md`) into the target project, add one marked pointer line to the
+project `AGENTS.md`, ensure `.workflow/` is ignored, and write the helper launcher
+`.agents/skills/orchestrate/bin/orchestrate`. The chief and the
+worker share the same `AGENTS.md`. The chief follows the pointer to `SKILL.md`; the worker gets
+its role from the dispatch message and reads `worker.md`. Install is idempotent and supports
+`--dry-run`.
+
+The local setup guide `.agents/skills/orchestrate/SETUP.md` takes a harness id, reads its binding
+and docs, inspects the project, picks the binding and helper mode, runs the safe install steps, and
+stops for a user decision before any complex or risky workaround (with a fixed decision report:
+findings, 2-3 options, recommendation, needed input). It handles unknown harnesses, missing tools,
+existing installs, helper skill gaps and Capy app-managed settings, and reports changed files, checks,
+unverified items and the next action. It is a guide, not a skill, so it costs no always-on skill
+preview; the user points the agent to it on first setup.
+
+The installed helper CLI exposes `install`, `validate` and `run`. `validate` checks the approved
+goal contract, task graph, profiles and leases before dispatch. A real `run` creates one git
+worktree at `.workflow/worktrees/<runId>/<laneId>` and one branch `workflow/<runId>/<laneId>`
+from the task's `baseCommit` for each lane, starts the worker in that worktree, and passes
+`branch` and `worktreePath` in the brief. The worker verifies both before editing. A profile may
+write ignored lane-local files under `<worktree>/.workflow/`; main-repo run artifacts stay
+protected. The tmux adapter retries Freebuff's released-session modal up to twice. A report branch
+mismatch escalates to `awaiting_human`. Worktrees and branches are kept after the run; the chief
+never merges.
 
 ## Contracts (M0)
 
@@ -163,7 +217,7 @@ boundary input is validated; violations throw `ValidationError`.
 | Pinned goal contract | `goal-contract.ts` | draft + `version`, `contentHash`, `approval{approvedBy,approvedAt,contentHash,version}`; `contentHash = sha256(canonical draft)` |
 | Task node | `task-graph.ts` | `id`, `kind`, `profile`, `title`, `objective`, `dependsOn`, `owns`, `mustNotTouch`, `acceptanceCriteria`, `verificationCommands`, `stopCondition`, `doneCondition`, `baseCommit` |
 | Task graph | `task-graph.ts` | `goalContractHash`, `revision`, `concurrencyBudget` (default 2), `tasks` |
-| Brief | `report.ts` | `runId`, `laneId`, `taskId`, `objective`, `owns`, `mustNotTouch`, `baseCommit`, `acceptanceCriteria`, `verificationCommands`, `stopConditions`, `outputFormat`, `profile{name,file,hash}` |
+| Brief | `report.ts` | `runId`, `laneId`, `taskId`, `objective`, `owns`, `mustNotTouch`, `baseCommit`, `acceptanceCriteria`, `verificationCommands`, `stopConditions`, `outputFormat`, `profile{name,file,hash}`, optional `branch`, `worktreePath` (given together) |
 | Worker report | `report.ts` | `taskId`, `laneId`, `status` (`done`, `blocked`, `stopped`), `summary`, `branch`, `commits`, `evidenceIds`, `deviations`, `blockers` |
 | Run report | `report.ts` | `runId`, `goalContractHash`, `items[{outcome: achieved\|remaining\|waived, statement, evidenceIds}]`; an `achieved` item needs at least one evidence id |
 | Event | `events.ts` | `seq` (1-based, monotonic per run), `runId`, `type`, `at`, `actor`, optional `laneId`, `taskId`, `data` |
@@ -276,10 +330,39 @@ brief and returns a fresh `sessionId`; `collect` fails until the M2 `session` ru
 - **FR-014**: Planning model is swappable and recorded in the run; the verifier model is recorded in
   every verdict.
 - **FR-015**: Harness binding config: one YAML file per harness under
-  `.agents/skills/orchestrate/harnesses/`, selected by explicit `--harness <id>`, declaring only
-  the chief and the worker for that harness and how a worker starts (transport, orchestrator,
-  worker start/brief/collect, helpers, timeout). Worker profiles stay in the semantic core and do
-  not depend on the binding.
+  `.agents/skills/orchestrate/harnesses/` (`freebuff.yaml`, `capy.yaml`), selected by explicit
+  `--harness <id>`, declaring only the chief and the worker for that harness and how a worker
+  starts (transport, orchestrator, worker start/brief/collect, helpers mode including `session`,
+  timeout). Account workers may start as pre-existing `handles` or as a fresh `thread`. Worker
+  profiles stay in the semantic core and do not depend on the binding. One workspace may hold
+  bindings for several harnesses; each invocation selects exactly one id and reads only
+  `.agents/skills/orchestrate/harnesses/<id>.yaml` (no listing, scanning, fallback or merging of
+  other bindings; no active-harness file). `run.started` records `harnessId` and `bindingFile`;
+  workers learn their role from the dispatch message and do not read binding files.
+- **FR-016**: In-project install copies the orchestrate skill (including its setup guide
+  `SETUP.md`), copies
+  missing profile skills (`swe-workflow`, `judge-plan`, `judge-pr`) when available without
+  overwriting an existing profile skill, and reports unchanged versus updated files so re-runs are
+  idempotent. It adds one marked pointer line to `AGENTS.md`, ignores `.workflow/`, and provides
+  helper CLI commands `install`, `validate` and `run`. Harness bindings live once per harness in
+  the workflow source repo and are copied unchanged by install; the setup guide never creates a
+  second per-project binding for a known harness. Each real lane gets one git worktree and one
+  branch from `baseCommit`; the worker verifies both, ignored lane-local `.workflow/` files are
+  allowed, the tmux adapter retries a released session modal, helper mode `session` runs fresh
+  read-only helper sessions through the request/result exchange with a non-mutation check, and a
+  report branch mismatch escalates. The adapter loads helper skills only from the main repo,
+  rejects pre-existing result files, keeps raw helper output in `verdicts/`, writes normalized
+  results itself, and the runner enforces required helper gate verdicts in `gate.verdict`
+  (missing, reject or error escalates without `merge.requested`).
+- **FR-017**: Local setup guide `.agents/skills/orchestrate/SETUP.md` accepts a harness id,
+  reads the harness binding and docs plus the project structure, selects the binding/helper mode,
+  installs safe pieces, covers edge cases, and stops with a clear decision report before any
+  complex or risky workaround. When the project is already set up for that harness, it checks the
+  existing install and reports `already set up` with no file changes, no duplicate pointer and no
+  duplicate config. It states the config model: bindings once per harness in the source repo,
+  project files per project, app settings per harness account, and Capy Captain rules once per
+  project's Captain. In a shared multi-harness workspace it handles one named harness at a
+  time, reads only that binding, leaves other bindings alone and writes no active-harness state.
 
 ## Out of Scope
 
@@ -309,3 +392,9 @@ brief and returns a fresh `sessionId`; `collect` fails until the M2 `session` ru
 1. Which two harnesses get headless dispatch adapters first?
 2. How to score task-split quality in the backtest (rubric or ground-truth diff regions)?
 3. Structured gap list vs `docs/gaps.md` (left open by spec 001).
+4. Freebuff CLI 0.2.39 worker exposes no subagent tool. Workaround implemented and live-verified
+   2026-12-24 (`run-my18lj1k`): `helpers.mode: session` starts fresh helper sessions through the
+   request/result exchange. Runner gate evaluation of those verdicts and same-family judge
+   strength stay open until M4.
+5. Capy native loop: does a Captain read repository `.agents/skills` directly, and can crew threads
+   share `.workflow/runs` artifacts on their own machines? Needs a live Capy pilot.

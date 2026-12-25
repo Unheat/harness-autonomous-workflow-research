@@ -21,8 +21,10 @@ import {
 export const ORCHESTRATE_HARNESSES_DIR = ".agents/skills/orchestrate/harnesses";
 export const HARNESS_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-export const WORKER_STARTS = ["tmux", "cli"] as const;
+export const WORKER_STARTS = ["tmux", "cli", "thread"] as const;
 export type WorkerStart = (typeof WORKER_STARTS)[number];
+const SESSION_WORKER_STARTS = ["tmux", "cli"] as const;
+const ACCOUNT_WORKER_STARTS = ["thread"] as const;
 
 export const BRIEF_MODES = ["paste", "stdin", "message"] as const;
 export type BriefMode = (typeof BRIEF_MODES)[number];
@@ -30,7 +32,7 @@ export type BriefMode = (typeof BRIEF_MODES)[number];
 export const COLLECT_MODES = ["report-file", "stdout"] as const;
 export type CollectMode = (typeof COLLECT_MODES)[number];
 
-export const HELPER_MODES = ["subagent", "registry", "inline"] as const;
+export const HELPER_MODES = ["subagent", "registry", "session", "inline"] as const;
 export type HelperMode = (typeof HELPER_MODES)[number];
 
 export const ORCHESTRATOR_WHERE = ["current-session", "account"] as const;
@@ -87,7 +89,7 @@ function parseOrchestrator(value: unknown): OrchestratorBinding {
 
 function parseWorkerSession(raw: Record<string, unknown>): WorkerBinding {
   rejectUnknownKeys(raw, ["start", "command", "model", "effort", "brief", "collect"], "worker");
-  const start = requireEnum(raw.start, "worker.start", WORKER_STARTS);
+  const start = requireEnum(raw.start, "worker.start", SESSION_WORKER_STARTS);
   const command = requireNonEmptyString(raw.command, "worker.command");
   const brief = requireEnum(raw.brief, "worker.brief", BRIEF_MODES);
   const collect = requireEnum(raw.collect, "worker.collect", COLLECT_MODES);
@@ -121,8 +123,7 @@ function parseWorkerSession(raw: Record<string, unknown>): WorkerBinding {
 }
 
 function parseWorkerAccount(raw: Record<string, unknown>): WorkerBinding {
-  rejectUnknownKeys(raw, ["handles", "brief", "collect"], "worker");
-  const handles = requireArrayOfStrings(raw.handles, "worker.handles", { minItems: 1 });
+  rejectUnknownKeys(raw, ["handles", "start", "brief", "collect"], "worker");
   const brief = requireEnum(raw.brief, "worker.brief", BRIEF_MODES);
   if (brief !== "message") {
     throw new ValidationError("INVALID_STATE", `worker.brief must be "message" for transport "account"; got "${brief}"`);
@@ -134,6 +135,17 @@ function parseWorkerAccount(raw: Record<string, unknown>): WorkerBinding {
       `worker.collect must be "report-file" for transport "account"; got "${collect}"`,
     );
   }
+  if (raw.start !== undefined) {
+    if (raw.handles !== undefined) {
+      throw new ValidationError(
+        "INVALID_STATE",
+        'worker.handles cannot be used with worker.start "thread"; use one or the other',
+      );
+    }
+    const start = requireEnum(raw.start, "worker.start", ACCOUNT_WORKER_STARTS);
+    return deepFreeze({ start, brief, collect });
+  }
+  const handles = requireArrayOfStrings(raw.handles, "worker.handles", { minItems: 1 });
   return deepFreeze({ handles, brief, collect });
 }
 
@@ -191,15 +203,31 @@ export function parseHarnessBindingYaml(text: string, options: { id: string }): 
   return createHarnessBinding(parsed, { expectedId: options.id });
 }
 
-/** Load exactly one binding by explicit id. Missing file or bad id is an error. */
-export function loadHarnessBinding(harnessId: string, options: BindingLoadOptions = {}): HarnessBinding {
+function parseHarnessId(harnessId: string): string {
   const id = requireNonEmptyString(harnessId, "harnessId");
   if (!HARNESS_ID_PATTERN.test(id)) {
     throw new ValidationError("INVALID_TYPE", `harness id must be kebab-case; got "${id}"`);
   }
+  return id;
+}
+
+/** Repo-relative path for one binding, used when a default-layout path is recorded. */
+export function harnessBindingRelPath(harnessId: string): string {
+  return `${ORCHESTRATE_HARNESSES_DIR}/${parseHarnessId(harnessId)}.yaml`;
+}
+
+/** Resolve the exact file a load would read for this id (default or custom dir). */
+export function resolveHarnessBindingFile(harnessId: string, options: BindingLoadOptions = {}): string {
+  const id = parseHarnessId(harnessId);
   const root = options.root ?? process.cwd();
   const dir = options.dir ?? join(root, ORCHESTRATE_HARNESSES_DIR);
-  const filePath = join(dir, `${id}.yaml`);
+  return join(dir, `${id}.yaml`);
+}
+
+/** Load exactly one binding by explicit id. Missing file or bad id is an error. */
+export function loadHarnessBinding(harnessId: string, options: BindingLoadOptions = {}): HarnessBinding {
+  const id = parseHarnessId(harnessId);
+  const filePath = resolveHarnessBindingFile(id, options);
   let text: string;
   try {
     text = readFileSync(filePath, "utf8");

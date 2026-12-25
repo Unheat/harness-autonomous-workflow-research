@@ -38,6 +38,8 @@ export interface Brief {
   readonly stopConditions: readonly string[];
   readonly outputFormat: string;
   readonly profile: ProfileRef;
+  readonly branch?: string;
+  readonly worktreePath?: string;
 }
 
 export interface WorkerReport {
@@ -75,6 +77,12 @@ function parseProfileRef(value: unknown): ProfileRef {
 
 export function createBrief(input: unknown): Brief {
   const raw = requireRecord(input, "brief");
+  const branch = raw.branch === undefined ? undefined : requireNonEmptyString(raw.branch, "branch");
+  const worktreePath =
+    raw.worktreePath === undefined ? undefined : requireNonEmptyString(raw.worktreePath, "worktreePath");
+  if ((branch === undefined) !== (worktreePath === undefined)) {
+    throw new ValidationError("EMPTY_VALUE", "brief.branch and brief.worktreePath must be given together");
+  }
   return deepFreeze({
     runId: requireNonEmptyString(raw.runId, "runId"),
     laneId: requireNonEmptyString(raw.laneId, "laneId"),
@@ -88,6 +96,7 @@ export function createBrief(input: unknown): Brief {
     stopConditions: requireArrayOfStrings(raw.stopConditions, "stopConditions", { minItems: 1 }),
     outputFormat: requireNonEmptyString(raw.outputFormat, "outputFormat"),
     profile: parseProfileRef(raw.profile),
+    ...(branch === undefined ? {} : { branch, worktreePath: worktreePath as string }),
   });
 }
 

@@ -9,11 +9,13 @@ import type { DispatchHandle, WorkerAdapter } from "./adapter.js";
 import { createEvidence, type EvidenceRecord } from "./evidence.js";
 import type { WorkflowEvent } from "./events.js";
 import type { GoalContract } from "./goal-contract.js";
+import { evaluateHelperGates, type HelperGateVerdict } from "./helpers.js";
 import type { LaneStateMachine } from "./lane-state.js";
 import type { ProfileRegistry } from "./profile-registry.js";
 import { createBrief, type Brief, type WorkerReport } from "./report.js";
-import { reportRelativePath, writeJson } from "./run-paths.js";
+import { reportRelativePath, runDirFor, writeJson } from "./run-paths.js";
 import type { TaskNode } from "./task-graph.js";
+import type { LaneWorkspace, WorkspacePreparer } from "./workspace.js";
 
 export interface EmitEventInput {
   readonly type: string;
@@ -26,6 +28,7 @@ export interface EmitEventInput {
 export type EmitEvent = (input: EmitEventInput) => WorkflowEvent;
 
 export interface LaneExecutorOptions {
+  readonly root: string;
   readonly runId: string;
   readonly contract: GoalContract;
   readonly adapter: WorkerAdapter;
@@ -34,6 +37,8 @@ export interface LaneExecutorOptions {
   readonly evidenceDir: string;
   readonly waveById: ReadonlyMap<string, number>;
   readonly emit: EmitEvent;
+  readonly prepareWorkspace?: WorkspacePreparer;
+  readonly enforceHelperGates?: boolean;
 }
 
 export interface LaneExecution {
@@ -55,7 +60,8 @@ function escalationQuestion(action: string, task: TaskNode, detail: string): str
 export function createLaneExecutor(
   options: LaneExecutorOptions,
 ): (task: TaskNode, lane: LaneStateMachine, laneId: string) => Promise<LaneExecution> {
-  const { runId, contract, adapter, profiles, reportsDir, evidenceDir, waveById, emit } = options;
+  const { root, runId, contract, adapter, profiles, reportsDir, evidenceDir, waveById, emit, prepareWorkspace } = options;
+  const enforceHelperGates = options.enforceHelperGates === true;
 
   function escalate(lane: LaneStateMachine, task: TaskNode, laneId: string, question: string): void {
     const escalation = {
@@ -87,7 +93,17 @@ export function createLaneExecutor(
       taskId: task.id,
       data: { wave: waveById.get(task.id) ?? 0 },
     });
+    let workspace: LaneWorkspace | undefined;
+    if (prepareWorkspace !== undefined) {
+      try {
+        workspace = prepareWorkspace({ root, runId, laneId, baseCommit: task.baseCommit });
+      } catch (error) {
+        escalate(lane, task, laneId, escalationQuestion("Worktree setup failed", task, errorMessage(error)));
+        return {};
+      }
+    }
     lane.dispatch();
+    const reportAbsPath = join(root, reportRelativePath(runId, laneId));
     const brief: Brief = createBrief({
       runId,
       laneId,
@@ -99,8 +115,9 @@ export function createLaneExecutor(
       acceptanceCriteria: task.acceptanceCriteria,
       verificationCommands: task.verificationCommands,
       stopConditions: [...new Set([task.stopCondition, ...contract.stopConditions])],
-      outputFormat: `worker report JSON at ${reportRelativePath(runId, laneId)}`,
+      outputFormat: `worker report JSON at ${reportAbsPath}`,
       profile: profiles.pinned(profile.name),
+      ...(workspace === undefined ? {} : { branch: workspace.branch, worktreePath: workspace.path }),
     });
     let handle: DispatchHandle;
     try {
@@ -119,6 +136,7 @@ export function createLaneExecutor(
         sessionId: handle.sessionId,
         profile: brief.profile.name,
         attempt: lane.snapshot.retries + 1,
+        ...(workspace === undefined ? {} : { branch: workspace.branch, worktreePath: workspace.path }),
       },
     });
     let report: WorkerReport;
@@ -143,6 +161,19 @@ export function createLaneExecutor(
       return {};
     }
     writeJson(join(reportsDir, `${laneId}.json`), report);
+    if (brief.branch !== undefined && report.branch !== brief.branch) {
+      escalate(
+        lane,
+        task,
+        laneId,
+        escalationQuestion(
+          "Worker report branch does not match the lane branch",
+          task,
+          `expected ${brief.branch}, got ${report.branch}`,
+        ),
+      );
+      return {};
+    }
     emit({
       type: "lane.reported",
       actor: "orchestrator",
@@ -164,6 +195,32 @@ export function createLaneExecutor(
       );
       return {};
     }
+    const evaluated = ["report-contract", "evidence-pins"];
+    const helperVerdicts: HelperGateVerdict[] = [];
+    if (enforceHelperGates && profile.gates.length > 0) {
+      const evaluation = evaluateHelperGates({
+        runDir: runDirFor(root, runId),
+        laneId,
+        gates: profile.gates,
+        helpers: profile.helpers,
+      });
+      helperVerdicts.push(...evaluation.verdicts);
+      const failed = evaluation.verdicts.find((item) => item.verdict !== "accept");
+      if (failed !== undefined) {
+        escalate(
+          lane,
+          task,
+          laneId,
+          escalationQuestion(
+            "Required helper gate did not accept",
+            task,
+            `${failed.helper} for gate ${failed.gate}: ${failed.verdict} (${failed.summary})`,
+          ),
+        );
+        return {};
+      }
+      evaluated.push(...profile.gates.map((gate) => `helper:${gate}`));
+    }
     const head = report.commits[report.commits.length - 1] ?? task.baseCommit;
     const base = task.baseCommit;
     const evidence = createEvidence({
@@ -174,6 +231,10 @@ export function createLaneExecutor(
       inputs: [
         { label: "report", content: JSON.stringify(report) },
         { label: "verification-commands", content: brief.verificationCommands.join("\n") },
+        ...helperVerdicts.map((item) => ({
+          label: `helper-verdict:${item.gate}`,
+          content: item.verdictJson ?? JSON.stringify(item),
+        })),
       ],
       pins: { head, base },
     });
@@ -187,7 +248,20 @@ export function createLaneExecutor(
       data: {
         verdict: "accept",
         requiredGates: profile.gates,
-        evaluated: ["report-contract", "evidence-pins"],
+        evaluated,
+        ...(helperVerdicts.length === 0
+          ? {}
+          : {
+              helperVerdicts: helperVerdicts.map((item) => ({
+                gate: item.gate,
+                helper: item.helper,
+                requestFile: item.requestFile,
+                resultFile: item.resultFile,
+                verdict: item.verdict,
+                summary: item.summary,
+                ...(item.verdictSha256 === undefined ? {} : { verdictSha256: item.verdictSha256 }),
+              })),
+            }),
         evidenceId: evidence.id,
         head,
         base,

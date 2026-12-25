@@ -3,11 +3,12 @@
  * session; it records dispatch briefs and returns a valid worker report.
  */
 
-import type { DispatchHandle, WorkerAdapter } from "./adapter.js";
-import { requireNonEmptyString, requireRecord, ValidationError } from "./errors.js";
+import { WORKER_TRANSPORTS, type DispatchHandle, type WorkerAdapter, type WorkerTransport } from "./adapter.js";
+import { requireEnum, requireNonEmptyString, requireRecord, ValidationError } from "./errors.js";
 import { createBrief, createWorkerReport, type Brief, type WorkerReport } from "./report.js";
 
 export interface FakeAdapterOptions {
+  readonly transport?: WorkerTransport;
   readonly reports?: Readonly<
     Record<string, Partial<WorkerReport> | ((brief: Brief) => Partial<WorkerReport>)>
   >;
@@ -19,11 +20,15 @@ export interface FakeAdapter extends WorkerAdapter {
 }
 
 export function createFakeAdapter(options: FakeAdapterOptions = {}): FakeAdapter {
+  const transport: WorkerTransport =
+    options.transport === undefined
+      ? "session"
+      : requireEnum(options.transport, "transport", WORKER_TRANSPORTS);
   let counter = 0;
   const dispatched: Brief[] = [];
   const collected: DispatchHandle[] = [];
   return {
-    transport: "session",
+    transport,
     get dispatched(): readonly Brief[] {
       return Object.freeze([...dispatched]);
     },
@@ -35,7 +40,7 @@ export function createFakeAdapter(options: FakeAdapterOptions = {}): FakeAdapter
       dispatched.push(parsed);
       counter += 1;
       return Object.freeze({
-        transport: "session",
+        transport,
         laneId: parsed.laneId,
         sessionId: `fake-session-${parsed.laneId}-${counter}`,
       });

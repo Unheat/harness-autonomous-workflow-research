@@ -2,6 +2,7 @@
 
 export const TMUX_SOCKET = "fb-orch";
 export const TMUX_READY_PROMPT = "Enter a coding task or / for commands";
+export const TMUX_SESSION_RELEASED_TEXT = "This session was released";
 export const TMUX_MODEL_HINT = "choose model";
 export const TMUX_REASONING_HINT = "Enter save";
 export const TMUX_COLS = "140";
@@ -35,6 +36,10 @@ export function matchesEffort(content: string | undefined, effort: string): bool
 
 export function isReadyPane(pane: string): boolean {
   return pane.includes(TMUX_READY_PROMPT);
+}
+
+export function isSessionReleased(pane: string): boolean {
+  return pane.includes(TMUX_SESSION_RELEASED_TEXT);
 }
 
 export function isModelMenu(pane: string): boolean {

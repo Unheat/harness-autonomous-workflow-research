@@ -1,9 +1,12 @@
 import { describe, expect, it } from "bun:test";
-import { resolve } from "node:path";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import {
   createHarnessBinding,
   loadHarnessBinding,
   parseHarnessBindingYaml,
+  resolveHarnessBindingFile,
   WORKER_STARTS,
   BRIEF_MODES,
   COLLECT_MODES,
@@ -26,7 +29,7 @@ const valid = {
     brief: "paste",
     collect: "report-file",
   },
-  helpers: { mode: "subagent" },
+  helpers: { mode: "session" },
   timeoutMinutes: 30,
 };
 
@@ -48,12 +51,60 @@ describe("harness binding config", () => {
     expect(Object.isFrozen(binding.helpers)).toBe(true);
   });
 
+  it("loads the Capy binding as an account chief with fresh thread workers and subagent helpers", () => {
+    const capy = loadHarnessBinding("capy", { root: repoRoot });
+    expect(capy).toEqual({
+      id: "capy",
+      transport: "account",
+      orchestrator: { where: "account", handle: "captain" },
+      worker: { start: "thread", brief: "message", collect: "report-file" },
+      helpers: { mode: "subagent" },
+      timeoutMinutes: 120,
+    });
+    expect(capy.worker.handles).toBeUndefined();
+  });
+
   it("rejects a missing binding file and never guesses another id", () => {
     expect(() => loadHarnessBinding("muse", { root: repoRoot })).toThrow(/not found/);
     expect(() => loadHarnessBinding("missing", { root: repoRoot })).toThrow(ValidationError);
     expect(() => loadHarnessBinding("../freebuff", { root: repoRoot })).toThrow(/kebab-case/);
     expect(() => loadHarnessBinding("Freebuff", { root: repoRoot })).toThrow(/kebab-case/);
     expect(() => loadHarnessBinding("", { root: repoRoot })).toThrow(/non-empty/);
+  });
+
+  it("loads only the selected binding when a workspace holds several harness bindings", () => {
+    const root = mkdtempSync(join(tmpdir(), "aw-bindings-"));
+    try {
+      const dir = join(root, ".agents/skills/orchestrate/harnesses");
+      mkdirSync(dir, { recursive: true });
+      for (const id of ["freebuff", "capy"]) {
+        writeFileSync(join(dir, `${id}.yaml`), readFileSync(join(repoRoot, `.agents/skills/orchestrate/harnesses/${id}.yaml`)));
+      }
+      writeFileSync(join(dir, "broken.yaml"), "id: broken\ntransport: [\n");
+      const selected = loadHarnessBinding("capy", { root });
+      expect(selected.id).toBe("capy");
+      expect(selected.transport).toBe("account");
+      expect(loadHarnessBinding("freebuff", { root }).id).toBe("freebuff");
+      expect(() => loadHarnessBinding("broken", { root })).toThrow(/invalid YAML/);
+      expect(() => loadHarnessBinding("missing", { root })).toThrow(/not found/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("resolves the exact binding file for the default layout and a custom directory", () => {
+    expect(resolveHarnessBindingFile("capy", { root: repoRoot })).toBe(
+      join(repoRoot, ".agents/skills/orchestrate/harnesses/capy.yaml"),
+    );
+    const custom = mkdtempSync(join(tmpdir(), "aw-custom-bindings-"));
+    try {
+      writeFileSync(join(custom, "capy.yaml"), readFileSync(join(repoRoot, ".agents/skills/orchestrate/harnesses/capy.yaml")));
+      expect(resolveHarnessBindingFile("capy", { dir: custom })).toBe(join(custom, "capy.yaml"));
+      expect(loadHarnessBinding("capy", { dir: custom }).id).toBe("capy");
+    } finally {
+      rmSync(custom, { recursive: true, force: true });
+    }
+    expect(() => resolveHarnessBindingFile("../capy", { root: repoRoot })).toThrow(/kebab-case/);
   });
 
   it("parses YAML and validates a cli session binding and an account binding", () => {
@@ -74,10 +125,10 @@ describe("harness binding config", () => {
   });
 
   it("lists the allowed enum values", () => {
-    expect([...WORKER_STARTS]).toEqual(["tmux", "cli"]);
+    expect([...WORKER_STARTS]).toEqual(["tmux", "cli", "thread"]);
     expect([...BRIEF_MODES]).toEqual(["paste", "stdin", "message"]);
     expect([...COLLECT_MODES]).toEqual(["report-file", "stdout"]);
-    expect([...HELPER_MODES]).toEqual(["subagent", "registry", "inline"]);
+    expect([...HELPER_MODES]).toEqual(["subagent", "registry", "session", "inline"]);
     expect([...ORCHESTRATOR_WHERE]).toEqual(["current-session", "account"]);
   });
 
@@ -111,9 +162,55 @@ describe("harness binding config", () => {
     ).toThrow(/worker.handles/);
     expect(() =>
       createHarnessBinding({ ...accountBinding, worker: { handles: ["@a"], brief: "message", collect: "report-file", start: "tmux" } }),
-    ).toThrow(/unknown field "start"/);
+    ).toThrow(/cannot be used with worker.start/);
+    expect(() =>
+      createHarnessBinding({ ...accountBinding, worker: { handles: ["@a"], brief: "message", collect: "report-file", start: "thread" } }),
+    ).toThrow(/cannot be used with worker.start/);
     expect(() =>
       createHarnessBinding({ ...accountBinding, worker: { handles: ["@a"], brief: "message", collect: "report-file", model: "m" } }),
+    ).toThrow(/unknown field "model"/);
+  });
+
+  it("accepts worker.start thread for account bindings and rejects it for session bindings", () => {
+    const thread = createHarnessBinding({
+      ...accountBinding,
+      id: "capy",
+      worker: { start: "thread", brief: "message", collect: "report-file" },
+    });
+    expect(thread.worker).toEqual({ start: "thread", brief: "message", collect: "report-file" });
+    expect(() =>
+      createHarnessBinding({
+        ...accountBinding,
+        id: "capy",
+        worker: { start: "tmux", brief: "message", collect: "report-file" },
+      }),
+    ).toThrow(/worker.start must be one of thread/);
+    expect(() =>
+      createHarnessBinding({
+        ...valid,
+        worker: { ...valid.worker, start: "thread" },
+      }),
+    ).toThrow(/worker.start must be one of tmux, cli/);
+    expect(() =>
+      createHarnessBinding({
+        ...accountBinding,
+        id: "capy",
+        worker: { start: "thread", brief: "paste", collect: "report-file" },
+      }),
+    ).toThrow(/brief must be "message"/);
+    expect(() =>
+      createHarnessBinding({
+        ...accountBinding,
+        id: "capy",
+        worker: { start: "thread", brief: "message", collect: "stdout" },
+      }),
+    ).toThrow(/collect must be "report-file"/);
+    expect(() =>
+      createHarnessBinding({
+        ...accountBinding,
+        id: "capy",
+        worker: { start: "thread", brief: "message", collect: "report-file", model: "m" },
+      }),
     ).toThrow(/unknown field "model"/);
   });
 

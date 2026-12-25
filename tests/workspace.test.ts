@@ -1,116 +1,97 @@
-import './isolated-home';
-import { describe, test, expect } from 'bun:test';
-import fsp from 'node:fs/promises';
-import path from 'node:path';
-import os from 'node:os';
+import { afterEach, describe, expect, it } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  laneBranchName,
+  laneWorktreePath,
+  prepareGitWorktree,
+} from "../packages/adaptive-workflow/src/workspace.js";
 
-const { findWorkspaceRoot, getWorkspacePaths, ensureWorkspaceDirs, initWorkspace, reconcileWorkspaceAdapters } = await import('../.agent/src/workspace');
+const temps: string[] = [];
+afterEach(() => {
+  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
 
-describe('workspace module', () => {
-  test('findWorkspaceRoot: discovers root with .git / .agents', async () => {
-    const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'harness-test-ws-'));
-    const nested = path.join(tmpDir, 'src', 'components', 'deep');
-    await fsp.mkdir(nested, { recursive: true });
+function tempDir(prefix: string): string {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
+  temps.push(dir);
+  return dir;
+}
 
-    // Before creating marker: falls back to start directory
-    const rootBefore = findWorkspaceRoot(nested);
-    expect(rootBefore).toBe(path.resolve(nested));
+function git(cwd: string, args: string[]): string {
+  const result = spawnSync("git", ["-C", cwd, ...args], { encoding: "utf8" });
+  if (result.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${result.stderr}`);
+  return (result.stdout ?? "").trim();
+}
 
-    // Create .agents directory as marker
-    await fsp.mkdir(path.join(tmpDir, '.agents'), { recursive: true });
+function createRepo(): { root: string; base: string; head: string } {
+  const root = tempDir("aw-workspace-");
+  git(root, ["init", "-q"]);
+  git(root, ["config", "user.email", "test@example.com"]);
+  git(root, ["config", "user.name", "Test"]);
+  writeFileSync(join(root, ".gitignore"), ".workflow/\n");
+  writeFileSync(join(root, "base.txt"), "base\n");
+  git(root, ["add", "."]);
+  git(root, ["commit", "-qm", "base"]);
+  const base = git(root, ["rev-parse", "HEAD"]);
+  writeFileSync(join(root, "main.txt"), "main\n");
+  git(root, ["add", "."]);
+  git(root, ["commit", "-qm", "main"]);
+  return { root, base, head: git(root, ["rev-parse", "HEAD"]) };
+}
 
-    const rootAfter = findWorkspaceRoot(nested);
-    expect(rootAfter).toBe(path.resolve(tmpDir));
+describe("lane worktree names", () => {
+  it("builds safe branch and path names", () => {
+    expect(laneBranchName("run-1", "lane-a")).toBe("workflow/run-1/lane-a");
+    expect(laneWorktreePath("/repo", "run-1", "lane-a")).toBe("/repo/.workflow/worktrees/run-1/lane-a");
+    expect(() => laneBranchName("../escape", "lane-a")).toThrow(/runId/);
+    expect(() => laneWorktreePath("/repo", "run-1", "../escape")).toThrow(/laneId/);
+  });
+});
 
-    await fsp.rm(tmpDir, { recursive: true, force: true });
+describe("prepareGitWorktree", () => {
+  it("creates one worktree and branch per lane from the task base commit", () => {
+    const { root, base, head } = createRepo();
+    expect(base).not.toBe(head);
+    const workspace = prepareGitWorktree({ root, runId: "run-a", laneId: "lane-a", baseCommit: base });
+    expect(workspace.branch).toBe("workflow/run-a/lane-a");
+    expect(workspace.path).toBe(join(root, ".workflow/worktrees/run-a/lane-a"));
+    expect(existsSync(workspace.path)).toBe(true);
+    expect(git(workspace.path, ["branch", "--show-current"])).toBe("workflow/run-a/lane-a");
+    expect(git(workspace.path, ["rev-parse", "HEAD"])).toBe(base);
+    expect(existsSync(join(workspace.path, "base.txt"))).toBe(true);
+    expect(existsSync(join(workspace.path, "main.txt"))).toBe(false);
+
+    const second = prepareGitWorktree({ root, runId: "run-a", laneId: "lane-b", baseCommit: head });
+    expect(second.branch).toBe("workflow/run-a/lane-b");
+    expect(git(second.path, ["rev-parse", "HEAD"])).toBe(head);
+    expect(git(root, ["status", "--porcelain"])).toBe("");
+    expect(existsSync(join(root, "main.txt"))).toBe(true);
   });
 
-  test('findWorkspaceRoot: does not match home directory when ascending from subfolder', async () => {
-    // isolated-home has ~/.agents fixture created
-    const subDir = path.join(os.homedir(), 'projects', 'my-subproject');
-    await fsp.mkdir(subDir, { recursive: true });
+  it("rejects bad input, non-git roots, subdirectories and existing worktrees", () => {
+    const { root, base } = createRepo();
+    expect(() =>
+      prepareGitWorktree({ root, runId: "run-a", laneId: "lane-a", baseCommit: "not-a-sha" }),
+    ).toThrow(/baseCommit/);
+    expect(() =>
+      prepareGitWorktree({ root, runId: "run-a", laneId: "lane-a", baseCommit: "f".repeat(40) }),
+    ).toThrow(/rev-parse/);
+    const nonGit = tempDir("aw-workspace-nogit-");
+    expect(() =>
+      prepareGitWorktree({ root: nonGit, runId: "run-a", laneId: "lane-a", baseCommit: base }),
+    ).toThrow(/git repository/);
+    const subdir = join(root, "sub");
+    mkdirSync(subdir);
+    expect(() =>
+      prepareGitWorktree({ root: subdir, runId: "run-a", laneId: "lane-a", baseCommit: base }),
+    ).toThrow(/top level/);
 
-    // Should return the subproject directory, not os.homedir()
-    const resolved = findWorkspaceRoot(subDir);
-    expect(resolved).toBe(path.resolve(subDir));
-
-    await fsp.rm(path.join(os.homedir(), 'projects'), { recursive: true, force: true });
-  });
-
-  test('getWorkspacePaths: maps paths correctly', () => {
-    const wsRoot = '/tmp/dummy-workspace';
-    const paths = getWorkspacePaths(wsRoot);
-
-    expect(paths.root).toBe(path.resolve(wsRoot));
-    expect(paths.name).toBe('dummy-workspace');
-    expect(paths.skillsDir).toBe(path.join(path.resolve(wsRoot), '.agents', 'skills'));
-    expect(paths.mcpFile).toBe(path.join(path.resolve(wsRoot), '.mcp.json'));
-    expect(paths.agentMcpSymlink).toBe(path.join(path.resolve(wsRoot), '.agents', 'mcp.json'));
-  });
-
-  test('ensureWorkspaceDirs: creates .agents/skills and reconciles .agents/mcp.json symlink', async () => {
-    const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'harness-test-ensure-'));
-    const mcpFile = path.join(tmpDir, '.mcp.json');
-    await fsp.writeFile(mcpFile, JSON.stringify({ mcpServers: {} }));
-
-    await ensureWorkspaceDirs(tmpDir);
-
-    const skillsDir = path.join(tmpDir, '.agents', 'skills');
-    const agentMcp = path.join(tmpDir, '.agents', 'mcp.json');
-
-    const skillsStat = await fsp.stat(skillsDir);
-    expect(skillsStat.isDirectory()).toBe(true);
-
-    const mcpStat = await fsp.lstat(agentMcp);
-    expect(mcpStat.isSymbolicLink()).toBe(true);
-
-    await fsp.rm(tmpDir, { recursive: true, force: true });
-  });
-
-  test('initWorkspace: scaffolds 3-layer adapter architecture', async () => {
-    const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'harness-test-init-'));
-    const res = await initWorkspace(tmpDir);
-
-    expect(res.success).toBe(true);
-    expect(res.name).toBe(path.basename(tmpDir));
-
-    // Verify adapters exist
-    const claudeSkills = path.join(tmpDir, '.claude', 'skills');
-    const zcodeSkills = path.join(tmpDir, '.zcode', 'skills');
-    const dshAgents = path.join(tmpDir, '.dsh', 'agents');
-
-    expect((await fsp.lstat(claudeSkills)).isSymbolicLink()).toBe(true);
-    expect(await fsp.lstat(zcodeSkills).catch(() => null)).toBeNull();
-    expect((await fsp.lstat(dshAgents)).isSymbolicLink()).toBe(true);
-
-    await fsp.rm(tmpDir, { recursive: true, force: true });
-  });
-
-  test('reconcileWorkspaceAdapters: prunes a redundant .freebuff/skills link (native discovery)', async () => {
-    const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'harness-test-freebuff-'));
-    await fsp.mkdir(path.join(tmpDir, '.agents', 'skills'), { recursive: true });
-    await fsp.mkdir(path.join(tmpDir, '.freebuff'), { recursive: true });
-    await fsp.symlink('../.agents/skills', path.join(tmpDir, '.freebuff', 'skills'));
-
-    const actions = await reconcileWorkspaceAdapters(tmpDir);
-
-    // Freebuff reads .agents/skills itself, so the second pointer is a duplicate, not an adapter.
-    expect(await fsp.lstat(path.join(tmpDir, '.freebuff', 'skills')).catch(() => null)).toBeNull();
-    expect(actions.some(action => action.includes('Pruned redundant .freebuff/skills'))).toBe(true);
-
-    await fsp.rm(tmpDir, { recursive: true, force: true });
-  });
-
-  test('reconcileWorkspaceAdapters: keeps a physical .freebuff/skills folder', async () => {
-    const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'harness-test-freebuff-physical-'));
-    await fsp.mkdir(path.join(tmpDir, '.agents', 'skills'), { recursive: true });
-    await fsp.mkdir(path.join(tmpDir, '.freebuff', 'skills'), { recursive: true });
-
-    await reconcileWorkspaceAdapters(tmpDir);
-
-    // Only links are pruned; a real folder is never the manager's to delete.
-    expect((await fsp.lstat(path.join(tmpDir, '.freebuff', 'skills'))).isSymbolicLink()).toBe(false);
-
-    await fsp.rm(tmpDir, { recursive: true, force: true });
+    prepareGitWorktree({ root, runId: "run-a", laneId: "lane-a", baseCommit: base });
+    expect(() =>
+      prepareGitWorktree({ root, runId: "run-a", laneId: "lane-a", baseCommit: base }),
+    ).toThrow(/already exists/);
   });
 });

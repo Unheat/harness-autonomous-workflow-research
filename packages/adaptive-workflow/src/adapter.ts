@@ -17,6 +17,8 @@ export interface DispatchHandle {
 
 export interface WorkerAdapter {
   readonly transport: WorkerTransport;
+  /** True when the adapter runs helper mode `session` and its results can gate a lane. */
+  readonly helperExchange?: boolean;
   dispatch(brief: Brief): Promise<DispatchHandle>;
   collect(handle: DispatchHandle): Promise<WorkerReport>;
 }

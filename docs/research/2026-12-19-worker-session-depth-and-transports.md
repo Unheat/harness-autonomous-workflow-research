@@ -3,12 +3,15 @@
 **Research date**: 2026-12-19
 **Question**: How does a lane worker run an inner workflow that needs its own subagents when a
 harness caps nesting?
-**Status**: partial (Freebuff headless tmux session verified 2026-12-21; Muse second-hand; other harness limits untested)
+**Status**: partial (Freebuff headless tmux session and code lane verified 2026-12-22; Freebuff CLI worker exposes no subagent tool; helper-session workaround `helpers.mode: session` live-verified 2026-12-24; Muse second-hand; other harness limits untested)
 **TL;DR**: A lane worker must be a fresh top-level agent session (`session` transport), not a
 subagent. Depth is orchestrator -> worker session -> inner subagents (read-only leaves). A harness
 that already exposes top-level agents with their own machine can use the `account` transport. Muse
-is the known example; the Freebuff cap is one subagent level, so `swe-workflow` judges cannot be
-spawned from a subagent.
+is the known example. On 2026-12-22 the Freebuff CLI 0.2.39 top-level worker exposed no subagent
+tool, so `swe-workflow` fell back to inline self-audit. On 2026-12-24 the `helpers.mode: session`
+workaround was live-verified: the worker writes helper request JSON, the adapter runs a fresh
+read-only helper session in the lane worktree, and the verdict JSON returns by file. The judge is
+the same model family, so it stays advisory until calibration.
 
 ## Evidence
 
@@ -28,6 +31,17 @@ subagents are read-only leaves.
 - Freebuff caps subagents at one level: a subagent cannot start a subagent. So a lane worker
   spawned as a Freebuff subagent cannot start `swe-workflow` judges. Workaround: open the worker as
   a new top-level session (in the adapter, a headless session).
+- 2026-12-22 real Freebuff CLI 0.2.39 code lane: the top-level tmux worker session listed 70 tools
+  and no `spawn_agents` or child-task tool. `swe-workflow` selected `mode=inline`, so plan/pr gates
+  were self-audits, not independent judge verdicts. The Freebuff Desktop host session does expose
+  spawn tools; the CLI TUI worker does not.
+- 2026-12-24 real Freebuff CLI 0.2.39 code lane with binding `helpers.mode: session` (temp repo,
+  run `run-my18lj1k`): the worker wrote `1-judge-plan.json` and `2-judge-pr.json` requests; the
+  adapter started fresh helper sessions `fb-lane-a-1-h-1` and `fb-lane-a-1-h-2` in the lane
+  worktree; both helpers followed their skill and wrote schema-valid verdict JSON (`accept` 4/4 and
+  5/5); the helper sessions were killed after each result; the worker finished in about 5m04s
+  with commits `0c71a03`/`309d078`, clean main, kept worktree and lane `merge_queued`. Helper
+  requests/results live under `.workflow/runs/<runId>/helpers/<laneId>/`.
 - Freebuff CLI 0.2.39 has no print mode; a fresh top-level session runs in tmux (usage below).
 - Codex CLI works headless: `codex exec --sandbox read-only "<prompt>"` returns the final message
   on stdout. Model `gpt-6.1-sol`. This fits the `session` transport shape (one fresh process per
@@ -79,6 +93,10 @@ tmux -L "$SOCK" new-session -d -s "$SESSION" -x 140 -y 45 -c "$PWD" \
   `DeepSeek V4.1 Flash Fast • Max · <workspace> · ...`. The choice is saved globally in
   `~/.config/manicode/settings.json` (`freebuffModelKey`, `freebuffCatalogReasoningEfforts`) and
   persists across chats and workspaces. Check the status line at each session start anyway.
+- Sometimes after the prompt is submitted, the TUI shows `This session was released. Choose a
+  model to start a new session.` with `Enter: retry  Esc: back to draft` (seen 2026-12-22). Press
+  `Esc` to return to the draft (the pasted brief stays in the card), then `Enter` to submit again;
+  the session becomes active. The tmux adapter retries this modal up to twice.
 
 Wait for the input prompt before typing:
 
@@ -105,6 +123,12 @@ For adapter dispatch, completion is the worker report file (spec 016:
 
 - Which other harnesses cap subagent nesting, and at what level?
 - Can the `account` transport report events and evidence in the same schema as `session`?
+- Can a local Freebuff agent definition expose `spawn_agents` to the CLI worker, or does free mode
+  remove it? The 2026-12-22 probe only saw the default CLI worker tool list. The 2026-12-24
+  helper-session workaround does not depend on this answer.
+- Freebuff quota model (2026-12-22/24): fresh sessions cost active run time x model burn rate
+  (Flash Fast = 3x, minute-rounded), not a fixed block per session; this keeps helper-per-session
+  viable. Reaching 0 and parallel sessions were not tested.
 
 ## Sources
 

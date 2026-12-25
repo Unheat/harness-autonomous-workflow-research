@@ -10,7 +10,7 @@ import { ValidationError, requireNonEmptyString, requireRecord } from "./errors.
 import type { EvidenceRecord } from "./evidence.js";
 import { EventLog, type WorkflowEvent } from "./events.js";
 import type { GoalContract } from "./goal-contract.js";
-import type { HarnessBinding } from "./harness-binding.js";
+import { harnessBindingRelPath, type HarnessBinding } from "./harness-binding.js";
 import { createLaneExecutor, type EmitEventInput } from "./lane-executor.js";
 import { LaneStateMachine, type LaneSnapshot } from "./lane-state.js";
 import { assertApprovedGoalContract, assertTaskLeasesAllowed, type OrchestratePlan } from "./plan.js";
@@ -18,15 +18,21 @@ import { ORCHESTRATE_PROFILES_DIR, loadProfileDirectory, type ProfileRegistry } 
 import { createRunReport, type RunReport, type WorkerReport } from "./report.js";
 import { assertSafeSegment, runDirFor, writeJson } from "./run-paths.js";
 import { selectReadyTasks, validateTaskGraph, type ValidatedTaskGraph } from "./task-graph.js";
+import type { WorkspacePreparer } from "./workspace.js";
 
 export interface RunOrchestrationOptions {
   readonly root: string;
   readonly binding: HarnessBinding;
   readonly plan: OrchestratePlan;
   readonly adapter: import("./adapter.js").WorkerAdapter;
+  readonly prepareWorkspace?: WorkspacePreparer;
   readonly profiles?: ProfileRegistry;
   readonly runId?: string;
+  /** Actual binding file read by the caller; defaults to the standard repo path. */
+  readonly bindingFile?: string;
   readonly now?: () => string;
+  /** Default: true when the binding uses helper mode session. */
+  readonly enforceHelperGates?: boolean;
 }
 
 export interface RunOrchestrationResult {
@@ -86,6 +92,7 @@ export async function runOrchestration(options: RunOrchestrationOptions): Promis
     data: {
       goalContractHash: contract.contentHash,
       harnessId: binding.id,
+      bindingFile: options.bindingFile ?? harnessBindingRelPath(binding.id),
       transport: binding.transport,
       revision: graph.revision,
       tasks: graph.tasks.length,
@@ -106,7 +113,10 @@ export async function runOrchestration(options: RunOrchestrationOptions): Promis
   validated.waves.forEach((ids, index) => ids.forEach((id) => waveById.set(id, index)));
   const lanes = new Map<string, LaneStateMachine>();
   for (const task of graph.tasks) lanes.set(task.id, new LaneStateMachine(laneIds.get(task.id)!));
+  const enforceHelperGates =
+    options.enforceHelperGates ?? (binding.helpers.mode === "session" && options.adapter.helperExchange === true);
   const runLane = createLaneExecutor({
+    root,
     runId,
     contract,
     adapter: options.adapter,
@@ -115,6 +125,8 @@ export async function runOrchestration(options: RunOrchestrationOptions): Promis
     evidenceDir,
     waveById,
     emit,
+    prepareWorkspace: options.prepareWorkspace,
+    enforceHelperGates,
   });
   const laneResults = new Map<string, WorkerReport>();
   const evidenceRecords: EvidenceRecord[] = [];
