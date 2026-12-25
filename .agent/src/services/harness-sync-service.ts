@@ -1,6 +1,6 @@
 import { listLocalMcps } from '../mcp';
 import { listGlobalMcps } from '../mcp-global';
-import { syncDshProfileMcps, inspectDshProfileMcps } from '../mcp-dsh';
+import { syncDshProfileMcps, inspectDshProfileMcps, enabledDshServerNames } from '../mcp-dsh';
 import { syncPiProjectMcps, syncPiUserScopeMcps } from './pi-mcp-projection';
 import { syncOpencodeProjectMcps } from './opencode-mcp-projection';
 import { syncAgentsHomeMcps } from './agents-home-mcp';
@@ -63,7 +63,7 @@ export async function syncHarnessProjections(workspaceRoot: string): Promise<Har
 
  // DSH reads a machine-wide profile, so it can only honour user scope. Report the two ways the
  // dashboard and the harness could disagree instead of assuming they agree.
- const dshState = await inspectDshProfileMcps(undefined, undefined, Object.keys(globalServers)).catch(() => null);
+ const dshState = await inspectDshProfileMcps(undefined, undefined, enabledDshServerNames(globalServers)).catch(() => null);
  if (dshState) {
  for (const name of dshState.unmanaged) {
  warnings.push(`DeepSeek Harness loads MCP server "${name}", which the manager never wrote (foreign declaration, left untouched). Run \`harness mcp dismiss ${name}\` to remove it.`);

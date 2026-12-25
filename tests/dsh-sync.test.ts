@@ -6,7 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import yaml from 'yaml';
 
-const { syncDshProfileMcps, buildDshMcpEntry, inspectDshProfileMcps, removeDshProfileMcp, dshLedgerPath, DSH_DESKTOP_PATCH, DSH_MCP_CLIENT_PLUGIN } = await import('../.agent/src/mcp-dsh');
+const { syncDshProfileMcps, buildDshMcpEntry, inspectDshProfileMcps, removeDshProfileMcp, enabledDshServerNames, dshLedgerPath, DSH_DESKTOP_PATCH, DSH_MCP_CLIENT_PLUGIN } = await import('../.agent/src/mcp-dsh');
 const { saveLocalMcps } = await import('../.agent/src/mcp');
 const { createLocalSkill, addSkill, removeSkill, listLocalSkills } = await import('../.agent/src/skills');
 const { ensureWorkspaceDirs, reconcileWorkspaceAdapters } = await import('../.agent/src/workspace');
@@ -215,6 +215,32 @@ describe('DSH Sync & Edge Cases Engine', () => {
  expect(inspected.projected).toEqual([]);
  expect(inspected.unmanaged).toEqual([]);
  expect(inspected.missing).toEqual(['search2ai']);
+
+ await fsp.rm(tmpDir, { recursive: true, force: true });
+ });
+
+ test('a disabled global server is not expected in the DSH profile', async () => {
+ const { saveGlobalMcps, listGlobalMcps } = await import('../.agent/src/mcp-global');
+ const { syncHarnessProjections } = await import('../.agent/src/services/harness-sync-service');
+ const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'dsh-disabled-test-'));
+ await fsp.mkdir(path.dirname(DSH_DESKTOP_PATCH), { recursive: true });
+ await fsp.writeFile(DSH_DESKTOP_PATCH, "- id: ui-settings\n  name: '@deepseek-ai/dsh-client-ui-settings'\n", 'utf-8');
+
+ await saveGlobalMcps({
+ search2ai: { command: '/bin/search2ai' },
+ 'logic-pro': { command: '/bin/logic-pro', enabled: false },
+ });
+
+ const report = await syncHarnessProjections(tmpDir);
+ expect(report.warnings.some(w => w.includes('DSH profile is missing'))).toBe(false);
+
+ const inspected = await inspectDshProfileMcps(
+ DSH_DESKTOP_PATCH,
+ dshLedgerPath(DSH_DESKTOP_PATCH),
+ enabledDshServerNames(await listGlobalMcps())
+ );
+ expect(inspected.projected).toEqual(['search2ai']);
+ expect(inspected.missing).toEqual([]);
 
  await fsp.rm(tmpDir, { recursive: true, force: true });
  });

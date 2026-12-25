@@ -211,6 +211,19 @@ export async function removeDshProfileMcp(
 }
 
 /**
+ * Names the manager projects into the DSH profile: enabled, non-host-managed user-scope servers.
+ * Disabled declarations stay in the store but must not be expected in the profile.
+ *
+ * @param servers User-scope server declarations (the manager's store).
+ * @returns Server names the DSH profile should carry.
+ */
+export function enabledDshServerNames(servers: Record<string, McpServerConfig>): string[] {
+  return Object.entries(servers || {})
+    .filter(([name, cfg]) => cfg && cfg.enabled !== false && (cfg as any).disabled !== true && !isHostManagedMcpEntry(cfg, name))
+    .map(([name]) => name);
+}
+
+/**
  * Synchronizes enabled user-scope MCP servers into the DeepSeek Harness profile.
  *
  * Ownership rule: only rows this manager wrote (recorded in the ledger) are pruned. A named client
@@ -238,9 +251,7 @@ export async function syncDshProfileMcps(
     }
 
     const seq: any = doc.contents;
-    const enabled = Object.entries(servers || {})
-      .filter(([name, cfg]) => cfg && cfg.enabled !== false && (cfg as any).disabled !== true && !isHostManagedMcpEntry(cfg, name))
-      .map(([name]) => name);
+    const enabled = enabledDshServerNames(servers);
     const enabledSet = new Set(enabled);
     const ledger = new Set(await readLedger(ledgerPath));
 
