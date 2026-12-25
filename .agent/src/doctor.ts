@@ -19,6 +19,7 @@ import { inspectAgentsHomeMcps } from './services/agents-home-mcp';
 import { inspectAntigravityProjectMcps } from './services/antigravity-project-mcp';
 import { inspectAntigravityUserMcps } from './services/antigravity-user-mcp';
 import { inspectAntigravityGlobalSkills } from './services/antigravity-skills-manifest';
+import { buildCapyMcpExport, isCapyWorkspace } from './services/capy-mcp-export';
 import { syncHarnessProjections } from './services/harness-sync-service';
 import { reconcileSkillFolders, listSymlinkedCatalogSkills, listStaleSkillProjections, syncFreebuffGlobalSkills, isFreebuffWorkspace } from './services/skill-projection';
 import type { AuditResult, AuditIssue } from './types';
@@ -283,6 +284,19 @@ if (isFreebuffWorkspace(root)) {
       issues.push({
         severity: 'warning',
         message: `${userScope.path} is ${userScope.state} (${userScope.servers} user-scope server(s) expected). Run \`harness mcp sync\` to align it with the manager.`
+      });
+    }
+  }
+
+  // 7a2. Capy reads MCP servers only from the Capy app; the hub and every generated projection are
+  // invisible to it. Report the gap only in a workspace that carries `.capy/` (setup.json or rules),
+  // so repositories Capy is not configured for stay quiet.
+  if (isCapyWorkspace(root)) {
+    const capyExport = buildCapyMcpExport(localMcps, globalMcps);
+    if (capyExport.included.length > 0) {
+      issues.push({
+        severity: 'warning',
+        message: `Capy reads MCP servers only from the Capy app, so ${capyExport.included.join(', ')} do not load from .mcp.json. Run \`harness mcp export capy\` and import the JSON under Settings → MCP & plugins → Advanced.`
       });
     }
   }

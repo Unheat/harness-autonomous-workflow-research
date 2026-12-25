@@ -5,8 +5,9 @@ import { colorize, COLORS } from '../src/config';
 import { getWorkspacePaths, initWorkspace } from '../src/workspace';
 import { addSkill, removeSkill, createLocalSkill } from '../src/skills';
 import { enableGlobalSkill, disableGlobalSkill, adoptGlobalSkill, deleteSkillPermanent } from '../src/services/skill-service';
-import { enableMcp, disableMcp, removeMcp, registerMcpInCatalog } from '../src/mcp';
-import { enableGlobalMcp, disableGlobalMcp, removeGlobalMcp } from '../src/mcp-global';
+import { enableMcp, disableMcp, removeMcp, registerMcpInCatalog, listLocalMcps } from '../src/mcp';
+import { enableGlobalMcp, disableGlobalMcp, removeGlobalMcp, listGlobalMcps } from '../src/mcp-global';
+import { buildCapyMcpExport } from '../src/services/capy-mcp-export';
 import { syncHarnessProjections } from '../src/services/harness-sync-service';
 import { removeDshProfileMcp } from '../src/mcp-dsh';
 import { toggleSubagentTokenShield, deleteSubagentFile, findSubagentPath } from '../src/services/subagent-service';
@@ -201,6 +202,21 @@ async function handleMcpCommand(args: string[], root: string): Promise<void> {
  : `No unmanaged MCP row "${target}" in the DeepSeek Harness profile.`,
  removed ? COLORS.GREEN : COLORS.YELLOW
  ));
+ } else if (sub === 'export') {
+    const targetHarness = (target || '').toLowerCase();
+    if (targetHarness !== 'capy') {
+      console.log('Usage: mcp export capy');
+      return;
+    }
+    const report = buildCapyMcpExport(await listLocalMcps(root), await listGlobalMcps());
+    console.log(JSON.stringify(report.payload, null, 2));
+    for (const issue of report.skipped) {
+      console.error(colorize(`⚠️  Skipped "${issue.server}": ${issue.reason}`, COLORS.YELLOW));
+    }
+    for (const warning of report.warnings) {
+      console.error(colorize(`⚠️  ${warning}`, COLORS.YELLOW));
+    }
+    console.error(colorize('Capy reads MCP servers only from the app. Paste this JSON into Settings → MCP & plugins → Add server → Advanced, then Parse (one server) or Review servers (several). STDIO servers run on the thread machine.', COLORS.DIM));
  } else if (['sync', 'project', 'refresh'].includes(sub)) {
     const report = await syncHarnessProjections(root);
     report.actions.forEach(a => console.log(colorize(`• ${a}`, COLORS.GREEN)));
@@ -213,7 +229,7 @@ async function handleMcpCommand(args: string[], root: string): Promise<void> {
     await enableMcp(root, target);
     console.log(colorize(`✅ Registered in catalog and enabled in workspace: ${target}`, COLORS.GREEN));
   } else {
-    console.log('Usage: mcp on <srv> | mcp off <srv> | mcp rm <srv> | mcp global on/off/rm <srv> | mcp sync | mcp dismiss <srv>');
+    console.log('Usage: mcp on <srv> | mcp off <srv> | mcp rm <srv> | mcp global on/off/rm <srv> | mcp export capy | mcp sync | mcp dismiss <srv>');
   }
 }
 

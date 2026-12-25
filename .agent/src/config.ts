@@ -99,6 +99,12 @@ export const FREEBUFF_AGENTS_SUBPATH = '.agents';
  */
 export const FREEBUFF_PROJECT_DIR = '.freebuff';
 
+/**
+ * Capy's repository config directory (`.capy/rules/`, `.capy/setup.json`). Capy reads no skills and
+ * no MCP file from it; its presence marks a workspace configured for Capy.
+ */
+export const CAPY_PROJECT_DIR = '.capy';
+
 export const TOKENS_PER_SKILL_PREVIEW = 350;
 export const TOKENS_PER_MCP_SCHEMA = 300;
 

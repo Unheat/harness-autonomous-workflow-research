@@ -13,7 +13,8 @@ import { isDshSkillName } from '../skill-paths';
  * missing `SKILL.md`, invalid YAML frontmatter, missing or empty `description`.
  *
  * Soft deviations (spec violations some harnesses enforce harder than pi does):
- * a non-kebab `name` — DSH's `isSkillName` rejects it and drops the skill; and an
+ * a missing `name` — Capy skips repository skills that omit `name` or `description`; a
+ * non-kebab `name` — DSH's `isSkillName` rejects it and drops the skill; and an
  * oversized `description`.
  */
 
@@ -93,7 +94,11 @@ export function inspectSkillLoadability(skillDir: string): SkillLoadability {
     warnings.push(`description exceeds ${MAX_DESCRIPTION_LENGTH} characters (${description.length})`);
   }
 
-  const declaredName = typeof frontmatter.name === 'string' ? frontmatter.name : path.basename(path.resolve(skillDir));
+  const rawName = frontmatter.name;
+  const declaredName = typeof rawName === 'string' && rawName.trim() !== '' ? rawName : path.basename(path.resolve(skillDir));
+  if (typeof rawName !== 'string' || rawName.trim() === '') {
+    warnings.push('frontmatter has no name; Capy skips repository skills that omit name or description');
+  }
   const nameProblem = describeNameProblem(declaredName);
   if (nameProblem) warnings.push(nameProblem);
 

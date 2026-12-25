@@ -211,6 +211,7 @@ Same declaration, different carrier. Every cell in this matrix is one of:
 | Freebuff | **native** `.agents/skills` (+ `.claude/skills`; `.freebuff/skills` is not in the bundled resolver); Desktop indexes only real folders, never symlinked skills | **Markdown unsupported**; local agents are executable `.agents/*.ts` modules | **native** `.agents/mcp.json` (project → parent → `~/.agents/mcp.json`; repo `.agents` trust-gated) |
 | DSH | link `.dsh/skills` (also native `.agents/skills`; `name` must be kebab-case `/^[a-z0-9]+(?:-[a-z0-9]+)*$/`, otherwise it logs `invalid skill name` and drops it) | plugin-read, `$DSH_HOME/agents` only | **projection** `cordis.patch.yml` |
 | pi / pi-like | **native** `.agents/skills` | **no registry**; host-level child tasks only | **projection** `.pi/mcp.json` + `<agentDir>/mcp.json` |
+| Capy | **native** `.agents/skills` (also `.claude/skills`; `.capy/skills` is never read; global skills live in Drive only) | **unsupported** (ignored; plugin `extensions["ai.capy"]` hooks only) | **no file carrier** — app-managed (Settings → MCP & plugins); `harness mcp export capy` prints Claude Code `mcpServers` JSON for the app import |
 
 Three invariants that fall out of it:
 

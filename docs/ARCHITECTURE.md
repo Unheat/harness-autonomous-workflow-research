@@ -1,6 +1,6 @@
 # Cross-Harness Agentic Workflow Architecture
 
-This repository is configured as a **Universal Agentic Workflow Hub**. It provides a single, portable architecture that runs consistently across all major AI agent harnesses (**ZCode, Claude Code, OpenAI Codex, DeepSeek Harness (DSH), OpenCode, Cursor, Freebuff**) without vendor lock-in and without context pollution.
+This repository is configured as a **Universal Agentic Workflow Hub**. It provides a single, portable architecture that runs consistently across all major AI agent harnesses (**ZCode, Claude Code, OpenAI Codex, DeepSeek Harness (DSH), OpenCode, Cursor, Freebuff, Capy**) without vendor lock-in and without context pollution.
 
 ---
 
@@ -108,6 +108,7 @@ Every cell is one of: **native** (harness reads the hub directly, no adapter), *
 | Freebuff | **native** `.agents/skills` (plus `.claude/skills` in the bundled SDK resolver; `.freebuff/skills` is not read; adapters pruned); **Desktop skips symlinked skill folders**, so activation installs a real folder; **project scope only** — user scope reaches it as a generated project copy (`syncFreebuffGlobalSkills`, marker `origin: global`), because the SDK adds the home roots only for a host that opts into `includeHomeSkills` | **Markdown unsupported** — local agents are executable `.agents/*.ts` modules (`AgentDefinition`), so `.agents/agents/*.md` is never read; ships built-in agents | **native** `.agents/mcp.json` (project → parent → `~/.agents/mcp.json`, later overrides) — **not** root `.mcp.json`; a repository `.agents` holding `mcp.json` is trust-gated |
 | DeepSeek Harness (DSH) | link `.dsh/skills` (also scans `.agents/skills` natively; frontmatter `name` must be kebab-case — `/^[a-z0-9]+(?:-[a-z0-9]+)*$/` — or DSH logs `invalid skill name` and drops the skill) | link `.dsh/agents`, but only the `dsh-subagents` plugin reads it — and it reads `$DSH_HOME/agents` (global) only | **projection** `cordis.patch.yml` |
 | pi / pi-like | **native** `.agents/skills` (user + ancestors, trust-gated) | **unsupported as a registry** — no `.pi/agents`; child tasks exist through the host (`subagent` when the provider exposes it, else `delegate_task`), so consumers dispatch prompt-only | **projection** `<workspace>/.pi/mcp.json` + `<agentDir>/mcp.json` |
+| Capy | **native** `.agents/skills` (preferred; also reads `.claude/skills`, the Claude adapter link; `.capy/skills` is never read, prune); repository skills need both `name` and `description` frontmatter or Capy skips them silently; folder must sit at repo root; **user scope has no local skill root** — Drive `skills/<name>/SKILL.md` is app-managed and outside git | **unsupported** — Capy ignores subagents and third-party `hooks.json`; only plugin `extensions["ai.capy"]` TypeScript/JavaScript hooks exist | **no file carrier** — Capy reads MCP only from Settings → MCP & plugins (organization/only-you; all projects/one project) or a plugin's `mcp.json`; `harness mcp export capy` prints Claude Code `mcpServers` JSON for the app's Advanced → Parse / Review servers import |
 
 Three rules that follow from the matrix:
 
@@ -135,6 +136,10 @@ Three rules that follow from the matrix:
    installs each globally enabled skill as a real `.agents/skills/<name>` folder marked `origin: 'global'`, refreshes
    it when user scope changes, keeps it when the user edited it, and deletes it once the skill leaves user scope —
    otherwise a global ON is active everywhere except the harness in front of you.
+7. A harness with **no file carrier** is not a projection target. Capy takes MCP servers only from its app,
+   so the manager exports paste-ready Claude Code `mcpServers` JSON (`harness mcp export capy`) instead of
+   fabricating `.capy/mcp.json`; Drive skills and `.capy/setup.json` stay app-managed and outside git.
+   Capy's instructions (`AGENTS.md`, nested `AGENTS.md`, `.capy/rules/`, `.cursor/rules/`) load natively.
 
 Consumers that need reviewers on a harness with no registry do not wait for the manager: `swe-workflow`
 ships `manual.md` (prompt-only dispatch — agent body as system prompt, brief appended) and `inline.md`

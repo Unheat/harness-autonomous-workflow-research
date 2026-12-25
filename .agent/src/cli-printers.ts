@@ -12,7 +12,8 @@ import { inspectSkillLoadability, resolveSkillDir } from './services/skill-loada
 import { describePiTrustGaps } from './services/pi-harness-trust';
 import { isFreebuffWorkspace } from './services/skill-projection';
 import { listLocalMcps } from './mcp';
-import { inspectDshProfileMcps } from './mcp-dsh';
+import { inspectDshProfileMcps, enabledDshServerNames } from './mcp-dsh';
+import { buildCapyMcpExport, isCapyWorkspace } from './services/capy-mcp-export';
 
 export async function printStatus(workspaceRoot: string): Promise<void> {
   const { name, root } = getWorkspacePaths(workspaceRoot);
@@ -97,7 +98,14 @@ export async function printStatus(workspaceRoot: string): Promise<void> {
   // DSH reads a machine-wide profile, so the store and the harness can disagree. Print what the
   // harness actually loads, not what the store hopes it loads.
   const globalServers = await listGlobalMcps();
-  const dshState = await inspectDshProfileMcps(undefined, undefined, Object.keys(globalServers)).catch(() => null);
+  // Capy reads MCP servers only from its app; gated on `.capy/` so other repos stay quiet.
+  if (isCapyWorkspace(root)) {
+    const capyExport = buildCapyMcpExport(localProjectionServers, globalServers);
+    if (capyExport.included.length > 0) {
+      console.log(`  ${COLORS.DIM}↳ Capy reads MCP servers only from the app (${capyExport.included.length} active here): run \`harness mcp export capy\` and import the JSON${COLORS.RESET}`);
+    }
+  }
+  const dshState = await inspectDshProfileMcps(undefined, undefined, enabledDshServerNames(globalServers)).catch(() => null);
   if (dshState) {
     const loaded = dshState.projected.length ? dshState.projected.join(', ') : 'nothing';
     console.log(` ${COLORS.DIM}↳ DSH profile (user scope only): ${loaded}${COLORS.RESET}`);
@@ -246,6 +254,7 @@ export function printHelp(): void {
   console.log(`  ${COLORS.BOLD}mcp on/off/rm <srv>${COLORS.RESET}    Manage local workspace MCP server`);
   console.log(`  ${COLORS.BOLD}mcp global on/off/rm${COLORS.RESET}   Manage global MCP server in ~/.zcode/cli/config.json`);
   console.log(`  ${COLORS.BOLD}mcp sync${COLORS.RESET}                Re-project manager truth into DSH, OpenCode, pi-like and Antigravity harnesses`);
+  console.log(`  ${COLORS.BOLD}mcp export capy${COLORS.RESET}         Print Claude Code mcpServers JSON for Capy's app import (no repo MCP file)`);
   console.log(`  ${COLORS.BOLD}agent list${COLORS.RESET}             List subagents with Token Shield status`);
   console.log(`  ${COLORS.BOLD}agent shield <name> <m>${COLORS.RESET}Toggle subagent Token Shield (on | off)`);
   console.log(`  ${COLORS.BOLD}agent delete <name>${COLORS.RESET}    Permanently delete a subagent file`);

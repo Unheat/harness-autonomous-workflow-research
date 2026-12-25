@@ -26,13 +26,15 @@ describe('skill loadability (mirrors harness frontmatter acceptance)', () => {
     expect(inspectSkillLoadability(skillDir)).toEqual({ loadable: true, warnings: [] });
   });
 
-  test('falls back to the directory name when frontmatter declares no name', async () => {
+  test('falls back to the directory name when frontmatter declares no name, warning because Capy skips it', async () => {
     const named = path.join(skillDir, 'dir-named-skill');
     await fsp.mkdir(named);
     await fsp.writeFile(path.join(named, 'SKILL.md'), '---\ndescription: Does a thing.\n---\n');
     const result = inspectSkillLoadability(named);
     expect(result.loadable).toBe(true);
-    expect(result.warnings).toEqual([]);
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toContain('no name');
+    expect(result.warnings[0]).toContain('Capy');
   });
 
   test('rejects unquoted "Triggers on:" description (invalid YAML, silently dropped by harnesses)', async () => {
