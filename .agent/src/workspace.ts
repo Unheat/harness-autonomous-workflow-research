@@ -2,8 +2,9 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import type { WorkspacePaths, InitWorkspaceResult } from './types';
+import type { McpServerConfig, WorkspacePaths, InitWorkspaceResult } from './types';
 import { syncPiProjectMcps } from './services/pi-mcp-projection';
+import { syncFreebuffProjectMcps } from './services/freebuff-mcp-projection';
 import { syncCodexSubagentProjection } from './services/subagent-projection';
 
 export interface AdapterSymlinkDef {
@@ -28,6 +29,7 @@ export interface GeneratedProjectionDef {
 export const GENERATED_PROJECTION_FILES: GeneratedProjectionDef[] = [
   { path: '.dsh/mcp.json', keepPhysicalFile: false, reason: 'DSH toolbox double-mounts raw MCP tools' },
   { path: '.pi/mcp.json', keepPhysicalFile: true, reason: 'pi reads a generated projection, not the hub' },
+  { path: '.agents/mcp.json', keepPhysicalFile: true, reason: 'Freebuff reads a strict mcp.json dialect; hub enabled/disabled keys invalidate the whole file' },
   { path: '.agents/mcp_config.json', keepPhysicalFile: true, reason: 'Antigravity reads its own mcp_config.json dialect, not the hub' },
   { path: '.codex/agents', keepPhysicalFile: true, reason: 'Codex reads TOML agent files, not Markdown' }
 ];
@@ -58,8 +60,8 @@ export const ADAPTER_SYMLINKS: AdapterSymlinkDef[] = [
   { link: '.dsh/agents', target: '../.agent/agents' },
   { link: '.opencode/agents', target: '../.agent/agents' },
 
-  // MCP configuration adapters
-  { link: '.agents/mcp.json', target: '../.mcp.json' },
+  // MCP configuration adapters. `.agents/mcp.json` is absent on purpose: Freebuff reads it with a
+  // strict schema, so it is a generated projection (see GENERATED_PROJECTION_FILES).
   { link: '.cursor/mcp.json', target: '../.mcp.json' }
 ];
 
@@ -187,18 +189,6 @@ export async function ensureWorkspaceDirs(workspaceRoot: string): Promise<void> 
   const paths = getWorkspacePaths(workspaceRoot);
   await fsp.mkdir(paths.skillsDir, { recursive: true });
   await fsp.mkdir(paths.dormantSkillsDir, { recursive: true });
-
-  // Guarantee .agents/mcp.json -> ../.mcp.json for ZCode & Codex compatibility
-  if (fs.existsSync(paths.mcpFile)) {
-    try {
-      const stat = await fsp.lstat(paths.agentMcpSymlink).catch(() => null);
-      if (!stat) {
-        await fsp.symlink('../.mcp.json', paths.agentMcpSymlink);
-      }
-    } catch {
-      // Ignore if exists
-    }
-  }
 }
 
 /**
@@ -218,7 +208,18 @@ export async function initWorkspace(targetDir: string = process.cwd()): Promise<
   }
 
   await reconcileWorkspaceAdapters(root);
-  await syncPiProjectMcps(root, {});
+
+  let localServers: Record<string, McpServerConfig> = {};
+  try {
+    const parsed = JSON.parse(await fsp.readFile(paths.mcpFile, 'utf-8'));
+    if (parsed && typeof parsed === 'object' && parsed.mcpServers && typeof parsed.mcpServers === 'object') {
+      localServers = parsed.mcpServers;
+    }
+  } catch {
+    localServers = {};
+  }
+  await syncPiProjectMcps(root, localServers);
+  await syncFreebuffProjectMcps(root, localServers);
 
   return { success: true, message: `Initialized workspace "${paths.name}"`, root, name: paths.name };
 }

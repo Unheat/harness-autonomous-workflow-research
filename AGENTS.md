@@ -155,3 +155,5 @@ Notes:
   status, TL;DR, evidence, sources); keep the index in `docs/research/README.md`.
 - `scratch/` is raw work-in-progress only; promote stable notes to `docs/research/`.
 - Distinguish proposed, prompt-defined, automated and live-verified capabilities.
+
+<!-- orchestrate:start --> For multi-lane work, follow `.agents/skills/orchestrate/SKILL.md`. <!-- orchestrate:end -->

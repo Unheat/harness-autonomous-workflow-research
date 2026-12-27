@@ -22,7 +22,7 @@ describe('Exhaustive Edge Cases & Fault Tolerance', () => {
     await fsp.rm(tmpWs, { recursive: true, force: true });
   });
 
-  test('MCP: bi-directional sync when .agents/mcp.json is updated by ZCode GUI', async () => {
+  test('MCP: .mcp.json is the single source of truth; a newer .agents/mcp.json projection never overwrites it', async () => {
     const tmpWs = await fsp.mkdtemp(path.join(os.tmpdir(), 'harness-edge-sync-'));
     const mcpFile = path.join(tmpWs, '.mcp.json');
     const agentsDir = path.join(tmpWs, '.agents');
@@ -33,18 +33,17 @@ describe('Exhaustive Edge Cases & Fault Tolerance', () => {
     // 1. Initial state in .mcp.json
     await fsp.writeFile(mcpFile, JSON.stringify({ mcpServers: { s1: { command: 's1', enabled: true } } }), 'utf-8');
 
-    // 2. Simulate ZCode GUI atomic write to .agents/mcp.json (with slightly newer timestamp)
+    // 2. A newer generated Freebuff projection (no hub keys) must not be read back as a declaration
     await new Promise(r => setTimeout(r, 20));
-    await fsp.writeFile(agentsMcp, JSON.stringify({ mcpServers: { s1: { command: 's1', enabled: false }, s2: { command: 's2' } } }), 'utf-8');
+    await fsp.writeFile(agentsMcp, JSON.stringify({ mcpServers: { s1: { command: 's1' }, s2: { command: 's2' } } }), 'utf-8');
 
-    // 3. listLocalMcps() should detect newer .agents/mcp.json and sync back to .mcp.json
+    // 3. listLocalMcps() reads the hub, so dormancy and the hub payload stay intact
     const synced = await listLocalMcps(tmpWs);
-    expect(synced.s1.enabled).toBe(false);
-    expect('s2' in synced).toBe(true);
+    expect(synced.s1.enabled).toBe(true);
+    expect('s2' in synced).toBe(false);
 
-    // Verify .mcp.json was updated
     const rootData = JSON.parse(await fsp.readFile(mcpFile, 'utf-8'));
-    expect(rootData.mcpServers.s1.enabled).toBe(false);
+    expect(rootData.mcpServers.s1.enabled).toBe(true);
 
     await fsp.rm(tmpWs, { recursive: true, force: true });
   });

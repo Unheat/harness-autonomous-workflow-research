@@ -193,6 +193,41 @@ describe("runner dry-run fixtures", () => {
     expect(existsSync(join(runDir, "evidence/ev-lane-b.json"))).toBe(true);
   });
 
+  it("keeps a task blocked when it depends on two unmerged lanes", async () => {
+    const root = tempRoot();
+    const plan = clonePlan(twoLanePlan);
+    plan.taskGraph.tasks.push({
+      id: "c",
+      kind: "docs",
+      profile: "direct",
+      title: "Greeting integration notes",
+      objective: "Document the combined greeting flow",
+      dependsOn: ["a", "b"],
+      owns: ["docs/integration.md"],
+      mustNotTouch: ["specs/"],
+      acceptanceCriteria: ["Integration notes cover both lanes"],
+      verificationCommands: ["test -f docs/integration.md"],
+      stopCondition: "Budget spent",
+      doneCondition: "Integration notes exist",
+      baseCommit: "1".repeat(40),
+    });
+    const adapter = createFakeAdapter();
+    const result = await runOrchestration({
+      root,
+      binding,
+      plan: parseOrchestratePlan(plan),
+      adapter,
+      profiles,
+      runId: "run-two-parents",
+    });
+    expect(adapter.dispatched.map((brief) => brief.taskId).sort()).toEqual(["a", "b"]);
+    expect(result.lanes.c?.state).toBe("blocked");
+    expect(result.report.items.find((item) => item.statement.includes("Task c"))?.statement).toContain(
+      "waits on unmerged dependencies: a, b",
+    );
+    expect(result.events.filter((event) => event.type === "merge.requested")).toHaveLength(2);
+  });
+
   it("serializes lanes above a concurrency budget of one", async () => {
     const root = tempRoot();
     const plan = clonePlan(twoLanePlan);

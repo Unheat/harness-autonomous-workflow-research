@@ -16,6 +16,7 @@ import { inspectCodexSubagentProjection } from './services/subagent-projection';
 import { describePiTrustGaps, listExistingPiAgentDirs } from './services/pi-harness-trust';
 import { describeFreebuffTrustGaps } from './services/freebuff-harness-trust';
 import { inspectAgentsHomeMcps } from './services/agents-home-mcp';
+import { inspectFreebuffProjectMcps } from './services/freebuff-mcp-projection';
 import { inspectAntigravityProjectMcps } from './services/antigravity-project-mcp';
 import { inspectAntigravityUserMcps } from './services/antigravity-user-mcp';
 import { inspectAntigravityGlobalSkills } from './services/antigravity-skills-manifest';
@@ -232,6 +233,27 @@ export async function auditWorkspace(workspaceRoot: string): Promise<AuditResult
     });
   }
 
+  // 6b3. Audit the Freebuff workspace projection: Freebuff validates `.agents/mcp.json` with a
+  // strict schema, so hub keys (enabled/disabled) make it reject the whole file and load nothing.
+  const freebuffProjection = inspectFreebuffProjectMcps(root, localMcps);
+  if (freebuffProjection.state === 'blocked') {
+    issues.push({
+      severity: 'error',
+      message: `Freebuff projection ${freebuffProjection.path} is a symlink into the hub. Run \`harness heal\` to prune.`
+    });
+  } else if (freebuffProjection.state === 'missing' || freebuffProjection.state === 'stale') {
+    issues.push({
+      severity: 'warning',
+      message: `Freebuff projection ${freebuffProjection.path} is ${freebuffProjection.state} (${freebuffProjection.servers} server(s) expected). Run \`harness heal\` to regenerate.`
+    });
+  }
+  for (const issue of freebuffProjection.issues) {
+    issues.push({
+      severity: 'warning',
+      message: `Freebuff would reject MCP server "${issue.server}": ${issue.reason}.`
+    });
+  }
+
   for (const issue of piProjection.issues) {
     issues.push({
       severity: 'warning',
@@ -314,6 +336,12 @@ if (isFreebuffWorkspace(root)) {
     issues.push({
       severity: 'warning',
       message: `Freebuff user scope ${agentsHome.path} is out of step with the manager for ${agentsHome.missing.join(', ')}; Freebuff loads neither .mcp.json nor ~/.zcode/cli/config.json, so those servers will not load there. Run \`harness mcp sync\`.`
+    });
+  }
+  for (const name of agentsHome?.invalid ?? []) {
+    issues.push({
+      severity: 'warning',
+      message: `Freebuff rejects ${agentsHome.path}: server "${name}" has keys outside Freebuff's strict mcp.json schema, so Freebuff loads no servers from the file. Fix or remove it by hand.`
     });
   }
 

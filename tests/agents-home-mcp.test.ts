@@ -25,7 +25,7 @@ describe('Freebuff user-scope MCP projection', () => {
     fs.rmSync(AGENTS_HOME_MCP_FILE, { force: true });
   });
 
-  test('creates the file when absent and projects the hub spelling to disabled', async () => {
+  test('creates the file when absent and omits dormant servers instead of writing a marker', async () => {
     const report = await syncAgentsHomeMcps({
       hyperresearch: { command: '/bin/hyperresearch', args: ['mcp'] },
       rea: { command: '/bin/rea', args: ['mcp'], enabled: false }
@@ -35,11 +35,9 @@ describe('Freebuff user-scope MCP projection', () => {
     expect(report.changed).toBe(true);
 
     const home = await readHome();
-    expect(home.hyperresearch.command).toBe('/bin/hyperresearch');
-    expect(home.hyperresearch.args).toEqual(['mcp']);
-    // Hub says enabled: false; Freebuff only understands disabled: true.
-    expect(home.rea.disabled).toBe(true);
-    expect(home.rea.enabled).toBeUndefined();
+    expect(home.hyperresearch).toEqual({ command: '/bin/hyperresearch', args: ['mcp'] });
+    // Freebuff's strict schema rejects `enabled`/`disabled` and invalidates the whole file.
+    expect(home.rea).toBeUndefined();
   });
 
   test('preserves unmanaged declarations the manager does not own', async () => {
@@ -52,13 +50,16 @@ describe('Freebuff user-scope MCP projection', () => {
     expect(home.search2ai.command).toBe('/bin/search2ai-mcp');
   });
 
-  test('clears the dormant marker when the hub re-enables a server', async () => {
-    await writeHome({ hyperresearch: { command: '/bin/hyperresearch', args: ['mcp'], disabled: true } });
+  test('removes a managed row when the hub marks the server dormant', async () => {
+    await writeHome({ hyperresearch: { command: '/bin/hyperresearch', args: ['mcp'] } });
 
-    await syncAgentsHomeMcps({ hyperresearch: { command: '/bin/hyperresearch', args: ['mcp'] } });
+    const report = await syncAgentsHomeMcps({
+      hyperresearch: { command: '/bin/hyperresearch', args: ['mcp'], enabled: false }
+    });
 
+    expect(report.changed).toBe(true);
     const home = await readHome();
-    expect(home.hyperresearch.disabled).toBeUndefined();
+    expect(home.hyperresearch).toBeUndefined();
   });
 
   test('is idempotent: a second sync reports no change', async () => {
@@ -93,15 +94,39 @@ describe('Freebuff user-scope MCP projection', () => {
     expect(report.missing.sort()).toEqual(['hyperresearch', 'search2ai']);
   });
 
-  test('buildAgentsHomeMcpEntry strips hub-only keys', () => {
+  test('inspect reports a dormant managed row that is still listed', async () => {
+    await writeHome({ rea: { command: '/bin/rea', args: ['mcp'] } });
+
+    const report = await inspectAgentsHomeMcps({
+      rea: { command: '/bin/rea', args: ['mcp'], enabled: false }
+    });
+
+    expect(report.state).toBe('stale');
+    expect(report.missing).toEqual(['rea']);
+  });
+
+  test('reports rows Freebuff would reject, including unmanaged ones', async () => {
+    await writeHome({
+      'hand-written': { command: 'node', args: ['server.js'], disabled: true },
+      valid: { command: '/bin/valid' }
+    });
+
+    const report = await inspectAgentsHomeMcps({ valid: { command: '/bin/valid' } });
+
+    expect(report.invalid).toEqual(['hand-written']);
+  });
+
+  test('buildAgentsHomeMcpEntry strips hub-only keys and omits dormant servers', () => {
     const entry = buildAgentsHomeMcpEntry({
       command: '/bin/x',
-      enabled: false,
+      enabled: true,
       description: 'hub note'
     });
 
-    expect(entry.enabled).toBeUndefined();
-    expect(entry.description).toBeUndefined();
-    expect(entry.disabled).toBe(true);
+    expect(entry).toEqual({ command: '/bin/x', args: [] });
+    expect(entry?.enabled).toBeUndefined();
+    expect(entry?.description).toBeUndefined();
+    expect(entry?.disabled).toBeUndefined();
+    expect(buildAgentsHomeMcpEntry({ command: '/bin/x', enabled: false })).toBeNull();
   });
 });

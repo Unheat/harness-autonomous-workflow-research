@@ -95,8 +95,8 @@ test('all repair paths preserve physical folders, dotfiles, MCP files and unrela
       await fsp.writeFile(path.join(root, '.claude/skills/.private'), 'keep');
       await fsp.mkdir(path.join(root, '.cursor/skills'), { recursive: true });
       await fsp.mkdir(path.join(root, '.agents'), { recursive: true });
-      await fsp.writeFile(path.join(root, '.mcp.json'), '{"mcpServers":{}}');
-      await fsp.writeFile(path.join(root, '.agents/mcp.json'), '{"private":true}');
+      const hub = '{"mcpServers":{"private":{"command":"private-server"}}}';
+      await fsp.writeFile(path.join(root, '.mcp.json'), hub);
       await fsp.mkdir(path.join(root, '.zcode'), { recursive: true });
       await fsp.symlink('../private-zcode-skills', path.join(root, '.zcode/skills'));
       if (mode === 'init') await initWorkspace(root);
@@ -104,7 +104,7 @@ test('all repair paths preserve physical folders, dotfiles, MCP files and unrela
       else execFileSync('bash', [hook], { cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root } });
       expect(await fsp.readFile(path.join(root, '.claude/skills/.private'), 'utf8')).toBe('keep');
       expect((await fsp.lstat(path.join(root, '.cursor/skills'))).isDirectory()).toBe(true);
-      expect(await fsp.readFile(path.join(root, '.agents/mcp.json'), 'utf8')).toBe('{"private":true}');
+      expect(await fsp.readFile(path.join(root, '.mcp.json'), 'utf8')).toBe(hub);
       expect(await fsp.readlink(path.join(root, '.zcode/skills'))).toBe('../private-zcode-skills');
     });
   }

@@ -2,46 +2,21 @@
   "mcpServers": {
     "codebase-memory": {
       "command": "/Users/dangtruongan/.local/bin/codebase-memory-mcp",
-      "enabled": true
-    },
-    "hound": {
-      "command": "/opt/anaconda3/bin/hound",
-      "enabled": false,
-      "disabled": true
+      "args": []
     },
     "gitmcp": {
       "command": "/Users/dangtruongan/.local/bin/gitmcp",
-      "enabled": true
-    },
-    "rea": {
-      "command": "/Users/dangtruongan/.nvm/versions/node/v22.23.4/bin/rea",
-      "args": [
-        "mcp"
-      ],
-      "env": {
-        "REA_MCP_INPUT_SCHEMA_PROFILE": "compact",
-        "REA_MCP_OUTPUT_SCHEMA_PROFILE": "off"
-      },
-      "enabled": false,
-      "disabled": true
+      "args": []
     },
     "search2ai": {
       "command": "/Users/dangtruongan/.local/bin/search2ai-mcp",
-      "enabled": true
-    },
-    "local-pdf-rag": {
-      "command": "/Users/dangtruongan/.local/share/local-pdf-rag-mcp/.venv/bin/local-pdf-rag-mcp",
-      "args": [],
-      "enabled": false,
-      "disabled": true
+      "args": []
     },
     "hyperresearch": {
       "command": "/Users/dangtruongan/.local/bin/hyperresearch",
       "args": [
         "mcp"
-      ],
-      "env": {},
-      "enabled": true
+      ]
     }
   }
 }

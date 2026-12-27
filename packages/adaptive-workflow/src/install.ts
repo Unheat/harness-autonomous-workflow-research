@@ -85,6 +85,19 @@ function treeMatchesSource(source: string, target: string): boolean {
   return false;
 }
 
+/**
+ * Compares a managed skill tree with its source, ignoring the generated `bin/` launcher.
+ *
+ * The launcher is written per install (it embeds absolute paths), so a copy of the source
+ * repo's own launcher must neither satisfy the comparison nor be copied into a target.
+ */
+function skillTreeMatchesSource(source: string, target: string): boolean {
+  if (!existsSync(target)) return false;
+  return readdirSync(source)
+    .filter((name) => name !== "bin")
+    .every((name) => treeMatchesSource(join(source, name), join(target, name)));
+}
+
 function findProfileSkillSource(sourceRoot: string, name: (typeof PROFILE_SKILLS)[number]): string | undefined {
   for (const relative of PROFILE_SKILL_SOURCES[name]) {
     const candidate = join(sourceRoot, relative);
@@ -171,13 +184,17 @@ export function installWorkflow(options: InstallOptions): InstallResult {
   function syncManagedSkill(sourceDir: string, targetDir: string, relPath: string): void {
     if (existsSync(targetDir) && realpathSync(targetDir) === realpathSync(sourceDir)) {
       actions.push(`skill already in place at ${relPath}`);
-    } else if (existsSync(targetDir) && treeMatchesSource(sourceDir, targetDir)) {
+    } else if (existsSync(targetDir) && skillTreeMatchesSource(sourceDir, targetDir)) {
       actions.push(`${relPath} already up to date`);
     } else {
       actions.push(`${existsSync(targetDir) ? "update" : "copy"} ${relPath} in ${target}`);
       if (!dryRun) {
         mkdirSync(dirname(targetDir), { recursive: true });
-        cpSync(sourceDir, targetDir, { recursive: true, force: true });
+        cpSync(sourceDir, targetDir, {
+          recursive: true,
+          force: true,
+          filter: (src) => resolve(src) !== resolve(sourceDir, "bin"),
+        });
       }
     }
   }

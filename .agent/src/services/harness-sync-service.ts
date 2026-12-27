@@ -4,6 +4,7 @@ import { syncDshProfileMcps, inspectDshProfileMcps, enabledDshServerNames } from
 import { syncPiProjectMcps, syncPiUserScopeMcps } from './pi-mcp-projection';
 import { syncOpencodeProjectMcps } from './opencode-mcp-projection';
 import { syncAgentsHomeMcps } from './agents-home-mcp';
+import { syncFreebuffProjectMcps } from './freebuff-mcp-projection';
 import { syncAntigravityProjectMcps } from './antigravity-project-mcp';
 import { syncAntigravityUserScopeMcps } from './antigravity-user-mcp';
 import { syncAntigravityGlobalSkills } from './antigravity-skills-manifest';
@@ -57,6 +58,9 @@ export async function syncHarnessProjections(workspaceRoot: string): Promise<Har
   } else if (agentsHome?.changed) {
     actions.push(`Projected ${agentsHome.servers} user-scope server(s) into ${agentsHome.path}`);
   }
+  for (const name of agentsHome?.invalid ?? []) {
+    warnings.push(`Freebuff rejects ${agentsHome.path}: server "${name}" has keys outside Freebuff's strict mcp.json schema, so Freebuff loads no servers from the file. Fix or remove it by hand.`);
+  }
 
   const dshSynced = await syncDshProfileMcps(globalServers).catch(() => false);
   if (dshSynced) actions.push('Refreshed DeepSeek Harness profile from user scope');
@@ -98,6 +102,16 @@ export async function syncHarnessProjections(workspaceRoot: string): Promise<Har
   }
   for (const issue of project.issues) {
     warnings.push(`pi-like harness would reject MCP server "${issue.server}": ${issue.reason}`);
+  }
+
+  const freebuffProject = await syncFreebuffProjectMcps(workspaceRoot, localServers);
+  if (freebuffProject.state === 'blocked') {
+    warnings.push(`${freebuffProject.path} is a symlink into the hub; run \`harness heal\` to prune it`);
+  } else if (freebuffProject.changed && freebuffProject.servers > 0) {
+    actions.push(`Projected ${freebuffProject.servers} workspace server(s) into ${freebuffProject.path}`);
+  }
+  for (const issue of freebuffProject.issues) {
+    warnings.push(`Freebuff would reject MCP server "${issue.server}": ${issue.reason}`);
   }
 
   const opencode = await syncOpencodeProjectMcps(workspaceRoot, localServers);

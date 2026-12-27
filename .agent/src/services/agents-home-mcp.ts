@@ -3,6 +3,11 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { AGENTS_HOME_MCP_FILE } from '../config';
 import type { McpServerConfig } from '../types';
+import {
+  buildFreebuffMcpEntry,
+  freebuffEntryProblems,
+  isFreebuffDormant
+} from './freebuff-mcp-dialect';
 
 /**
  * Freebuff user-scope MCP projection.
@@ -13,10 +18,12 @@ import type { McpServerConfig } from '../types';
  * repository that declares no `.agents/mcp.json` of its own — without this projection the
  * manager reports a server as globally ON while Freebuff loads nothing.
  *
- * The home file is shared with hand-written declarations the manager does not own, so this
- * projection MERGES: managed names are upserted and every other row is preserved verbatim. A
- * path that is a symlink into the hub is refused instead of written through, and dormant servers
- * project as `disabled: true` (Freebuff's spelling, not the hub's `enabled: false`).
+ * Freebuff validates the file with a strict schema: any extra key (`enabled`, `disabled`,
+ * `description`, ...) invalidates the WHOLE file, so dormant servers are omitted instead of
+ * being written with a marker. The home file is shared with hand-written declarations the
+ * manager does not own, so this projection MERGES: managed names are upserted (or removed when
+ * dormant) and every other row is preserved verbatim. A path that is a symlink into the hub is
+ * refused instead of written through.
  */
 
 export type AgentsHomeMcpState = 'current' | 'missing' | 'stale' | 'blocked';
@@ -26,20 +33,16 @@ export interface AgentsHomeMcpReport {
   path: string;
   /** Managed servers written to the projection. */
   servers: number;
-  /** Managed names the file lacks or declares differently; drives the doctor warning. */
+  /** Managed names the file lacks, declares differently, or still lists while dormant. */
   missing: string[];
+  /** Rows in the file Freebuff would reject (any extra key invalidates the whole file). */
+  invalid: string[];
   /** True only when a sync actually rewrote the file. */
   changed: boolean;
 }
 
-/** Hub-only keys that must not reach a Freebuff declaration. */
-const HUB_ONLY_KEYS = ['enabled', 'description'] as const;
-
-/** Freebuff spelling for a row that is listed but not connected. */
-const FREEBUFF_DORMANT_KEY = 'disabled';
-
 function isDormant(cfg: McpServerConfig): boolean {
-  return cfg.enabled === false || cfg.disabled === true;
+  return isFreebuffDormant(cfg);
 }
 
 /** Reads the home file, or null when it is absent or unparseable. */
@@ -60,17 +63,15 @@ function serverMap(parsed: Record<string, any>): Record<string, any> {
 }
 
 /**
- * Builds one projected row: hub config minus hub-only keys, plus Freebuff's dormant marker.
+ * Builds one projected row in Freebuff's strict dialect.
  *
  * @param cfg Hub declaration for the server.
- * @returns A Freebuff-valid declaration.
+ * @returns A Freebuff-valid declaration, or null when the server is dormant (omitted).
  */
-export function buildAgentsHomeMcpEntry(cfg: McpServerConfig): Record<string, any> {
-  const entry: Record<string, any> = { ...cfg };
-  for (const key of HUB_ONLY_KEYS) delete entry[key];
-  if (isDormant(cfg)) entry[FREEBUFF_DORMANT_KEY] = true;
-  else delete entry[FREEBUFF_DORMANT_KEY];
-  return entry;
+export function buildAgentsHomeMcpEntry(cfg: McpServerConfig): Record<string, any> | null {
+  if (isDormant(cfg)) return null;
+  const built = buildFreebuffMcpEntry(cfg);
+  return built.ok ? built.entry : null;
 }
 
 /** True when the projection path is a symlink, which would re-enter the hub. */
@@ -82,32 +83,45 @@ function isSymlinked(target: string): boolean {
   }
 }
 
+/** Names of rows in the home file that Freebuff's strict schema would reject. */
+function invalidRowNames(existing: Record<string, any>): string[] {
+  return Object.entries(existing)
+    .filter(([, entry]) => freebuffEntryProblems(entry).length > 0)
+    .map(([name]) => name);
+}
+
+/** True when a managed server's row is out of step with its expected Freebuff projection. */
+function isOutOfStep(existing: Record<string, any>, name: string, cfg: McpServerConfig): boolean {
+  const expected = buildAgentsHomeMcpEntry(cfg);
+  if (expected === null) return name in existing;
+  return JSON.stringify(existing[name]) !== JSON.stringify(expected);
+}
+
 /**
  * Computes the projection state without writing anything.
  *
  * @param globalServers User-scope declarations from `~/.zcode/cli/config.json`.
- * @returns State, path and the managed names the file is missing.
+ * @returns State, path and the managed names the file is missing or out of step on.
  */
 export async function inspectAgentsHomeMcps(
   globalServers: Record<string, McpServerConfig>
 ): Promise<AgentsHomeMcpReport> {
   const managed = Object.keys(globalServers);
   if (isSymlinked(AGENTS_HOME_MCP_FILE)) {
-    return { state: 'blocked', path: AGENTS_HOME_MCP_FILE, servers: managed.length, missing: [], changed: false };
+    return { state: 'blocked', path: AGENTS_HOME_MCP_FILE, servers: managed.length, missing: [], invalid: [], changed: false };
   }
   const parsed = await readHomeFile();
   if (!parsed) {
-    return { state: 'missing', path: AGENTS_HOME_MCP_FILE, servers: managed.length, missing: managed, changed: false };
+    return { state: 'missing', path: AGENTS_HOME_MCP_FILE, servers: managed.length, missing: managed, invalid: [], changed: false };
   }
   const existing = serverMap(parsed);
-  const missing = managed.filter(
-    name => JSON.stringify(existing[name]) !== JSON.stringify(buildAgentsHomeMcpEntry(globalServers[name]))
-  );
+  const missing = managed.filter(name => isOutOfStep(existing, name, globalServers[name]));
   return {
     state: missing.length > 0 ? 'stale' : 'current',
     path: AGENTS_HOME_MCP_FILE,
     servers: managed.length,
     missing,
+    invalid: invalidRowNames(existing),
     changed: false
   };
 }
@@ -123,25 +137,46 @@ export async function syncAgentsHomeMcps(
 ): Promise<AgentsHomeMcpReport> {
   const managed = Object.keys(globalServers);
   if (isSymlinked(AGENTS_HOME_MCP_FILE)) {
-    return { state: 'blocked', path: AGENTS_HOME_MCP_FILE, servers: managed.length, missing: [], changed: false };
+    return { state: 'blocked', path: AGENTS_HOME_MCP_FILE, servers: managed.length, missing: [], invalid: [], changed: false };
   }
   const parsed = (await readHomeFile()) ?? { mcpServers: {} };
   const existing = serverMap(parsed);
   let changed = false;
   for (const [name, cfg] of Object.entries(globalServers)) {
     const next = buildAgentsHomeMcpEntry(cfg);
+    if (next === null) {
+      if (name in existing) {
+        delete existing[name];
+        changed = true;
+      }
+      continue;
+    }
     if (JSON.stringify(existing[name]) !== JSON.stringify(next)) {
       existing[name] = next;
       changed = true;
     }
   }
   if (!changed) {
-    return { state: 'current', path: AGENTS_HOME_MCP_FILE, servers: managed.length, missing: [], changed: false };
+    return {
+      state: 'current',
+      path: AGENTS_HOME_MCP_FILE,
+      servers: managed.length,
+      missing: [],
+      invalid: invalidRowNames(existing),
+      changed: false
+    };
   }
   parsed.mcpServers = existing;
   await fsp.mkdir(path.dirname(AGENTS_HOME_MCP_FILE), { recursive: true });
   const tmp = `${AGENTS_HOME_MCP_FILE}.tmp`;
   await fsp.writeFile(tmp, JSON.stringify(parsed, null, 2) + '\n', 'utf-8');
   await fsp.rename(tmp, AGENTS_HOME_MCP_FILE);
-  return { state: 'current', path: AGENTS_HOME_MCP_FILE, servers: managed.length, missing: [], changed: true };
+  return {
+    state: 'current',
+    path: AGENTS_HOME_MCP_FILE,
+    servers: managed.length,
+    missing: [],
+    invalid: invalidRowNames(existing),
+    changed: true
+  };
 }

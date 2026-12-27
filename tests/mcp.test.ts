@@ -23,10 +23,16 @@ describe('mcp module', () => {
       expect('codebase-memory' in afterEn).toBe(true);
       expect(afterEn['codebase-memory'].enabled).toBe(true);
 
-      // Verify .agents/mcp.json exists and is synchronized in lockstep
+      // Verify .agents/mcp.json is a generated Freebuff projection: a physical file in Freebuff's
+      // strict dialect (no hub keys), never a symlink into the hub.
       const agentMcp = path.join(tmpWs, '.agents', 'mcp.json');
       const lstat = await fsp.lstat(agentMcp);
-      expect(lstat.isSymbolicLink() || lstat.isFile()).toBe(true);
+      expect(lstat.isSymbolicLink()).toBe(false);
+      expect(lstat.isFile()).toBe(true);
+      const projected = JSON.parse(await fsp.readFile(agentMcp, 'utf-8'));
+      expect(projected.mcpServers['codebase-memory']).toEqual({ command: 'test-memory-server', args: [] });
+      expect('enabled' in projected.mcpServers['codebase-memory']).toBe(false);
+      expect('disabled' in projected.mcpServers['codebase-memory']).toBe(false);
 
       // 3. Disable the server locally (dormancy)
       const disRes = await disableMcp(tmpWs, 'codebase-memory');
@@ -34,6 +40,10 @@ describe('mcp module', () => {
 
       const afterDis = await listLocalMcps(tmpWs);
       expect(afterDis['codebase-memory'].enabled).toBe(false);
+
+      // Dormant servers are omitted from the Freebuff projection: Freebuff has no disabled marker.
+      const projectedAfterDisable = JSON.parse(await fsp.readFile(agentMcp, 'utf-8'));
+      expect(projectedAfterDisable.mcpServers['codebase-memory']).toBeUndefined();
 
       // 4. Remove the server completely
       const rmRes = await removeMcp(tmpWs, 'codebase-memory');

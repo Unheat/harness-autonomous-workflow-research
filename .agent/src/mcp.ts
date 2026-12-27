@@ -6,6 +6,7 @@ import { GLOBAL_CATALOG_DIR, GLOBAL_MCPS_FILE } from './config';
 import { syncPiProjectMcps } from './services/pi-mcp-projection';
 import { syncOpencodeProjectMcps } from './services/opencode-mcp-projection';
 import { syncAntigravityProjectMcps } from './services/antigravity-project-mcp';
+import { syncFreebuffProjectMcps } from './services/freebuff-mcp-projection';
 import type { McpServerConfig, OperationResult } from './types';
 
 function isValidName(name: string): boolean {
@@ -14,25 +15,13 @@ function isValidName(name: string): boolean {
 
 /**
  * Reads local .mcp.json servers.
- * Bi-directional sync: If .agents/mcp.json was edited by ZCode GUI, auto-syncs to .mcp.json.
+ *
+ * `.mcp.json` is the single project-scope source of truth. `.agents/mcp.json` is a generated
+ * Freebuff projection in Freebuff's strict dialect (no `enabled`/`disabled` keys, dormant servers
+ * omitted), so it is never read back as a declaration.
  */
 export async function listLocalMcps(workspaceRoot: string): Promise<Record<string, McpServerConfig>> {
-  const { mcpFile, agentMcpSymlink } = getWorkspacePaths(workspaceRoot);
-
-  try {
-    const statLocal = fs.existsSync(mcpFile) ? await fsp.stat(mcpFile) : null;
-    const statAgents = fs.existsSync(agentMcpSymlink) ? await fsp.stat(agentMcpSymlink) : null;
-
-    if (statAgents && (!statLocal || statAgents.mtimeMs > statLocal.mtimeMs)) {
-      const raw = await fsp.readFile(agentMcpSymlink, 'utf-8');
-      const data = JSON.parse(raw);
-      const servers = (data && typeof data === 'object' && data.mcpServers) ? data.mcpServers : {};
-      if (fs.existsSync(mcpFile)) {
-        await fsp.writeFile(mcpFile, JSON.stringify({ mcpServers: servers }, null, 2) + '\n', 'utf-8');
-      }
-      return servers;
-    }
-  } catch {}
+  const { mcpFile } = getWorkspacePaths(workspaceRoot);
 
   if (!fs.existsSync(mcpFile)) return {};
 
@@ -46,9 +35,9 @@ export async function listLocalMcps(workspaceRoot: string): Promise<Record<strin
 }
 
 /**
- * Persists servers to local .mcp.json and .agents/mcp.json in lockstep.
- * Also projects them into the harnesses that read a project-scope file (pi-like `.pi/mcp.json`,
- * OpenCode `.opencode/opencode.json`).
+ * Persists servers to local .mcp.json and regenerates every project-scope harness projection
+ * (Freebuff `.agents/mcp.json`, pi-like `.pi/mcp.json`, OpenCode `.opencode/opencode.json`,
+ * Antigravity `.agents/mcp_config.json`).
  *
  * DeepSeek Harness is deliberately absent: its MCP rows live in a machine-wide profile, so writing
  * a workspace projection there would hand one project's tools to every workspace. User scope is the
@@ -59,14 +48,13 @@ export async function saveLocalMcps(
   mcpServers: Record<string, McpServerConfig>
 ): Promise<void> {
   await ensureWorkspaceDirs(workspaceRoot);
-  const { mcpFile, agentMcpSymlink } = getWorkspacePaths(workspaceRoot);
+  const { mcpFile } = getWorkspacePaths(workspaceRoot);
 
   const payload = JSON.stringify({ mcpServers: mcpServers || {} }, null, 2) + '\n';
   await fsp.writeFile(mcpFile, payload, 'utf-8');
 
-  try {
-    await fsp.writeFile(agentMcpSymlink, payload, 'utf-8');
-  } catch {}
+  // Regenerate the Freebuff projection (.agents/mcp.json) in its strict dialect
+  await syncFreebuffProjectMcps(workspaceRoot, mcpServers).catch(() => {});
 
   // Regenerate the pi-like harness projection (.pi/mcp.json) from the same source of truth
   await syncPiProjectMcps(workspaceRoot, mcpServers).catch(() => {});
