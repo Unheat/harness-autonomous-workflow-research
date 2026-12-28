@@ -198,6 +198,11 @@ export function parseHelperRequest(input: unknown): HelperRequest {
   return Object.freeze({ helper, prompt });
 }
 
+/** Gate helpers are `judge-<gate>`; every other helper returns a free-form brief. */
+export function isJudgeHelper(helper: string): boolean {
+  return helper.startsWith("judge-");
+}
+
 export function composeHelperDispatch(input: {
   readonly helper: string;
   readonly skillPath: string;
@@ -205,13 +210,21 @@ export function composeHelperDispatch(input: {
   readonly prompt: string;
   readonly brief: Brief;
 }): string {
+  const contract = isJudgeHelper(input.helper)
+    ? [
+        `Write the final JSON verdict (no Markdown fences) to: ${input.resultPath}`,
+        'The JSON must contain a "verdict" field set to "accept" or "reject". Do not write any other file. Do not start another session or helper.',
+      ]
+    : [
+        `Write your brief to: ${input.resultPath}`,
+        "Write plain Markdown (or JSON) with findings, recommended approach, tradeoffs and cited sources. No verdict or fixed schema is required. Do not write any other file. Do not start another session or helper.",
+      ];
   return [
     `You are a read-only helper: ${input.helper}.`,
     "",
     `Read and follow this helper skill first: ${input.skillPath}`,
     "Do not modify any repository file or the worktree. You may write only the result file named below.",
-    `Write the final JSON verdict (no Markdown fences) to: ${input.resultPath}`,
-    'The JSON must contain a "verdict" field set to "accept" or "reject". Do not write any other file. Do not start another session or helper.',
+    ...contract,
     "",
     "Lane brief:",
     JSON.stringify(input.brief, null, 2),
@@ -247,6 +260,26 @@ export function parseHelperResultText(text: string): Record<string, unknown> | u
 export function isHelperResult(record: Record<string, unknown>): boolean {
   if (typeof record.error === "string" && record.error.trim().length > 0) return true;
   return record.verdict === "accept" || record.verdict === "reject";
+}
+
+/**
+ * Parse a non-judge helper result. Research helpers are free-form: any
+ * non-empty text is a valid brief, and only an explicit JSON `error` object
+ * is treated as an error.
+ */
+export function parseHelperBriefResult(text: string, helper: string): Record<string, unknown> | undefined {
+  const trimmed = text.trim();
+  if (trimmed.length === 0) return undefined;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    parsed = undefined;
+  }
+  if (isRecord(parsed) && typeof parsed.error === "string" && parsed.error.trim().length > 0) {
+    return helperErrorResult(parsed.error.trim());
+  }
+  return Object.freeze({ helper, brief: trimmed });
 }
 
 export function helperErrorResult(message: string): { readonly error: string } {

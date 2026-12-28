@@ -20,7 +20,7 @@ steps directly. Stop and ask the user before a complex or risky workaround.
   `.agents/skills/orchestrate/profiles/`. Install copies them with the skill.
 - **Project setup: per project.** Install writes `.agents/skills/orchestrate/`
   (including this guide), missing profile skills (`swe-workflow`, `judge-plan`,
-  `judge-pr`), one `AGENTS.md` pointer, the `.workflow/` ignore line and the
+  `judge-pr`, `research`), one `AGENTS.md` pointer, the `.workflow/` ignore line and the
   launcher. It is safe to run again: matching files are reported as already up
   to date, never duplicated. For a known harness in a new project, one install
   command is enough for the repo part:
@@ -187,19 +187,20 @@ Only after no hard case blocks you:
    `bun .agent/scripts/orchestrate.ts install --target <target>`. Add
    `--dry-run` first. One command copies `.agents/skills/orchestrate/` (with the
    canonical harness bindings, profiles and this guide), copies missing profile
-   skills (`swe-workflow`, `judge-plan`, `judge-pr`) when found in the source
+   skills (`swe-workflow`, `judge-plan`, `judge-pr`, `research`) when found in the source
    repo, adds one marked pointer line to `AGENTS.md`, ignores `.workflow/`, and
    writes the helper launcher. It keeps an existing profile
    skill that differs from the source and reports it; it never deletes files
    or duplicates pointers. Re-running after success reports unchanged actions;
    if so, report `Result: already set up`.
 2. Profile skills: verify the target has `.agents/skills/swe-workflow/`,
-   `.agents/skills/judge-plan/` and `.agents/skills/judge-pr/`. If the installer
+   `.agents/skills/judge-plan/`, `.agents/skills/judge-pr/` and
+   `.agents/skills/research/`. If the installer
    reported one as missing from the source repo, copy it from its own source
    (for example the swe-workflow repo or `.agents/dormant`) when available; if
    not, name it as a user action in the report. Report drift in an existing
    skill; do not overwrite it silently. Helper mode `session` requires the
-   judge skills to be present and committed in the target repo, because the
+   helper skills (judge-plan, judge-pr, research) to be present and committed in the target repo, because the
    adapter loads helper skills only from the main repo copy, never from a
    worker worktree.
 3. Harness specifics:

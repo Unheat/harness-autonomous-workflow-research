@@ -9,6 +9,8 @@ and has a 1-line curl installer. Never mix SWE workflow prompt templates into ot
 
 - Skills (active): `.agents/skills/swe-workflow/SKILL.md`, `.agents/skills/judge-plan/`,
   `.agents/skills/judge-pr/`; `f2p-protocol` is dormant at `.agents/dormant/f2p-protocol/SKILL.md`
+- Outer-loop research helper skill (dormant source; install copies it into the project's skills):
+  `.agents/dormant/research/SKILL.md`
 - Subagent prompts: `.agent/agents/judge-plan.md`, `.agent/agents/judge-pr.md`,
   `.agent/agents/sdd-worker.md` (compatibility leaf)
 - Evals: `eval/judge-plan/`, `eval/judge-pr/`

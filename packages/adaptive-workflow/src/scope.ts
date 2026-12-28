@@ -17,6 +17,7 @@ export const PROTECTED_PATHS = [
   ".agents/skills/orchestrate",
   ".agents/skills/judge-plan",
   ".agents/skills/judge-pr",
+  ".agents/skills/research",
   ".workflow/runs",
   "specs",
   "AGENTS.md",

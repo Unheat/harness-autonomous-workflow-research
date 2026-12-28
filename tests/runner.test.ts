@@ -968,6 +968,67 @@ describe("tmux session adapter", () => {
     expect(JSON.parse(readFileSync(resultPath, "utf8"))).toMatchObject({ verdict: "accept" });
   });
 
+  it("runs a research helper session and writes a free-form cited brief back", async () => {
+    const root = tempRoot();
+    installProfiles(root);
+    installHelperSkill(root, "research");
+    const worktree = join(root, ".workflow/worktrees/run-adapter/lane-a");
+    mkdirSync(worktree, { recursive: true });
+    const runDir = join(root, ".workflow/runs/run-adapter");
+    const requestsDir = join(runDir, "helpers/lane-a/requests");
+    const resultsDir = join(runDir, "helpers/lane-a/results");
+    const verdictsDir = join(runDir, "helpers/lane-a/verdicts");
+    const reportPath = join(runDir, "reports/lane-a.json");
+    const resultPath = join(resultsDir, "1-research.json");
+    const rawPath = join(verdictsDir, "1-research.raw");
+    const briefText = "# Findings\n\nUse `cacheTag` for tag invalidation.\n\nSources: https://nextjs.org/docs/app/api-reference/functions/cacheTag\n";
+    const helperMessages: string[] = [];
+    let reportWritten = false;
+    let workerSessionId = "";
+    const fake = createFakeTmux({
+      onSubmit: (session, message) => {
+        if (session.includes("-h-")) {
+          helperMessages.push(message);
+          writeFileSync(rawPath, briefText);
+        } else {
+          writeFileSync(
+            join(requestsDir, "1-research.json"),
+            JSON.stringify({ helper: "research", prompt: "Which caching API is current for Next.js 15?" }),
+          );
+        }
+      },
+    });
+    const adapter = createTmuxSessionAdapter({
+      binding,
+      root,
+      exec: fake.exec,
+      now: () => 0,
+      sleep: async () => {
+        if (
+          !reportWritten &&
+          helperMessages.length > 0 &&
+          existsSync(resultPath) &&
+          fake.sessions.size === 1 &&
+          fake.sessions.has(workerSessionId)
+        ) {
+          reportWritten = true;
+          writeFileSync(reportPath, JSON.stringify(workerReport()));
+        }
+      },
+    });
+    const brief = adapterBrief({ branch: "workflow/run-adapter/lane-a", worktreePath: worktree });
+    const handle = await adapter.dispatch(brief);
+    workerSessionId = handle.sessionId;
+    const report = await adapter.collect(handle);
+    expect(report.status).toBe("done");
+    expect(helperMessages).toHaveLength(1);
+    expect(helperMessages[0]).toContain("You are a read-only helper: research.");
+    expect(helperMessages[0]).toContain(join(root, ".agents/skills/research/SKILL.md"));
+    expect(helperMessages[0]).toContain("Write your brief to:");
+    expect(helperMessages[0]).not.toContain('"verdict" field');
+    expect(JSON.parse(readFileSync(resultPath, "utf8"))).toEqual({ helper: "research", brief: briefText.trim() });
+  });
+
   it("writes an error result and starts no helper session when the helper skill is missing", async () => {
     const root = tempRoot();
     installProfiles(root);
@@ -1286,6 +1347,71 @@ describe("tmux session adapter", () => {
     expect(JSON.parse(readFileSync(resultPath, "utf8"))).toMatchObject({ verdict: "accept" });
   });
 
+  it("polls until a research brief stops growing instead of accepting a partial write", async () => {
+    const root = tempRoot();
+    installProfiles(root);
+    installHelperSkill(root, "research");
+    const worktree = join(root, ".workflow/worktrees/run-adapter/lane-a");
+    mkdirSync(worktree, { recursive: true });
+    const runDir = join(root, ".workflow/runs/run-adapter");
+    const requestsDir = join(runDir, "helpers/lane-a/requests");
+    const resultsDir = join(runDir, "helpers/lane-a/results");
+    const verdictsDir = join(runDir, "helpers/lane-a/verdicts");
+    const reportPath = join(runDir, "reports/lane-a.json");
+    const resultPath = join(resultsDir, "1-research.json");
+    const rawPath = join(verdictsDir, "1-research.raw");
+    const fullBrief = "# Findings\n\nUse `cacheTag` for tag invalidation.\n\nSources: https://nextjs.org/docs";
+    let helperSubmitted = false;
+    let sleepsAfterSubmit = 0;
+    let fixed = false;
+    let reportWritten = false;
+    let workerSessionId = "";
+    const fake = createFakeTmux({
+      onSubmit: (session) => {
+        if (session.includes("-h-")) {
+          helperSubmitted = true;
+          writeFileSync(rawPath, "# Findings\n\nUse `cache");
+        } else {
+          writeFileSync(
+            join(requestsDir, "1-research.json"),
+            JSON.stringify({ helper: "research", prompt: "Which caching API is current for Next.js 15?" }),
+          );
+        }
+      },
+    });
+    const adapter = createTmuxSessionAdapter({
+      binding,
+      root,
+      exec: fake.exec,
+      now: () => 0,
+      sleep: async () => {
+        if (helperSubmitted && !fixed) {
+          sleepsAfterSubmit += 1;
+          if (sleepsAfterSubmit === 1) {
+            fixed = true;
+            writeFileSync(rawPath, fullBrief);
+          }
+        }
+        if (
+          !reportWritten &&
+          fixed &&
+          existsSync(resultPath) &&
+          fake.sessions.size === 1 &&
+          fake.sessions.has(workerSessionId)
+        ) {
+          reportWritten = true;
+          writeFileSync(reportPath, JSON.stringify(workerReport()));
+        }
+      },
+    });
+    const brief = adapterBrief({ branch: "workflow/run-adapter/lane-a", worktreePath: worktree });
+    const handle = await adapter.dispatch(brief);
+    workerSessionId = handle.sessionId;
+    const report = await adapter.collect(handle);
+    expect(report.status).toBe("done");
+    expect(JSON.parse(readFileSync(resultPath, "utf8"))).toEqual({ helper: "research", brief: fullBrief });
+  });
+
   it("runs multiple helper requests one at a time", async () => {
     const root = tempRoot();
     installProfiles(root);
@@ -1511,7 +1637,7 @@ describe("orchestrate CLI dry run", () => {
     expect(real.status).toBe(0);
     const launcher = join(target, ".agents/skills/orchestrate/bin/orchestrate");
     expect(existsSync(launcher)).toBe(true);
-    for (const name of ["swe-workflow", "judge-plan", "judge-pr"]) {
+    for (const name of ["swe-workflow", "judge-plan", "judge-pr", "research"]) {
       expect(existsSync(join(target, ".agents/skills", name, "SKILL.md"))).toBe(true);
     }
     expect(readFileSync(join(target, "AGENTS.md"), "utf8")).toContain("<!-- orchestrate:start -->");

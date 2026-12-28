@@ -152,6 +152,8 @@ class RepoWiring(unittest.TestCase):
             "`session`",
             "independent judge",
             "Do not read harness binding files",
+            "`research`",
+            "cited research brief",
         ):
             with self.subTest(worker_needle=needle):
                 self.assertIn(needle, worker)
@@ -174,6 +176,7 @@ class RepoWiring(unittest.TestCase):
             for filename in ("rubric.md", "procedure.md"):
                 with self.subTest(name=name, file=filename):
                     self.assertTrue((ROOT / f".agents/skills/{name}/{filename}").is_file())
+        self.assertTrue((ROOT / ".agents/dormant/research/SKILL.md").is_file())
 
 
 if __name__ == "__main__":

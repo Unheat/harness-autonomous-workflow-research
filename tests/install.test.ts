@@ -51,7 +51,7 @@ describe("installWorkflow", () => {
     expect(existsSync(setupGuide)).toBe(true);
     expect(result.setupGuide).toBe(setupGuide);
     expect(readFileSync(setupGuide, "utf8")).toContain("Outer-loop setup guide");
-    for (const name of ["swe-workflow", "judge-plan", "judge-pr"]) {
+    for (const name of ["swe-workflow", "judge-plan", "judge-pr", "research"]) {
       expect(existsSync(join(target, ".agents/skills", name, "SKILL.md"))).toBe(true);
       expect(result.actions).toContain(`copy profile skill ${name} into ${target}`);
     }
@@ -79,6 +79,7 @@ describe("installWorkflow", () => {
       "profile skill swe-workflow already up to date",
       "profile skill judge-plan already up to date",
       "profile skill judge-pr already up to date",
+      "profile skill research already up to date",
       "helper launcher already up to date",
     ]);
   });
@@ -155,6 +156,7 @@ describe("installWorkflow", () => {
     expect(result.actions).toContain("profile skill swe-workflow already present");
     expect(result.actions).toContain("profile skill judge-plan not found in source repo; skipped");
     expect(result.actions).toContain("profile skill judge-pr not found in source repo; skipped");
+    expect(result.actions).toContain("profile skill research not found in source repo; skipped");
     expect(readFileSync(join(target, ".agents/skills/swe-workflow/SKILL.md"), "utf8")).toBe(
       "# local swe\n",
     );

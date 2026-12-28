@@ -21,6 +21,8 @@ import {
   helperErrorResult,
   helperExchangePaths,
   isHelperResult,
+  isJudgeHelper,
+  parseHelperBriefResult,
   parseHelperRequest,
   parseHelperResultText,
   worktreeSnapshot,
@@ -294,7 +296,7 @@ export function createTmuxSessionAdapter(options: TmuxAdapterOptions): WorkerAda
     }
   }
 
-  function readHelperResult(filePath: string): Record<string, unknown> | undefined {
+  function readHelperResult(filePath: string, helper: string): Record<string, unknown> | undefined {
     if (!existsSync(filePath)) return undefined;
     let text: string;
     try {
@@ -302,6 +304,7 @@ export function createTmuxSessionAdapter(options: TmuxAdapterOptions): WorkerAda
     } catch {
       return undefined;
     }
+    if (!isJudgeHelper(helper)) return parseHelperBriefResult(text, helper);
     const parsed = parseHelperResultText(text);
     return parsed !== undefined && isHelperResult(parsed) ? parsed : undefined;
   }
@@ -375,16 +378,30 @@ export function createTmuxSessionAdapter(options: TmuxAdapterOptions): WorkerAda
     );
     const before = worktreeSnapshot(state.cwd);
     const helperDeadline = Math.min(state.deadline, now() + helperTimeoutMs);
+    let briefSize = -1;
     try {
       await startSession(helperSession, state.cwd, dispatchFile, helperDeadline, "helper session");
       for (;;) {
-        const verdict = readHelperResult(verdictPath);
-        if (verdict !== undefined) {
+        let helperResult: Record<string, unknown> | undefined;
+        if (isJudgeHelper(request.helper)) {
+          helperResult = readHelperResult(verdictPath, request.helper);
+        } else {
+          // A free-form brief has no JSON parse to reject a partial write; wait for a stable size.
+          let size = 0;
+          try {
+            size = statSync(verdictPath).size;
+          } catch {
+            size = 0;
+          }
+          if (size > 0 && size === briefSize) helperResult = readHelperResult(verdictPath, request.helper);
+          briefSize = size;
+        }
+        if (helperResult !== undefined) {
           const after = worktreeSnapshot(state.cwd);
           if (before !== undefined && after !== undefined && before !== after) {
-            writeHelperError(resultPath, `helper "${request.helper}" modified the worktree; verdict discarded`);
+            writeHelperError(resultPath, `helper "${request.helper}" modified the worktree; result discarded`);
           } else {
-            writeFileSync(resultPath, `${JSON.stringify(verdict)}\n`);
+            writeFileSync(resultPath, `${JSON.stringify(helperResult)}\n`);
           }
           return;
         }

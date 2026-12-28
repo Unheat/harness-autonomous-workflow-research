@@ -137,7 +137,7 @@ describe("repo worker profiles", () => {
     expect(code.kinds).toEqual(["bug", "feature", "refactor"]);
     expect(code.workflow).toBe("swe-workflow");
     expect(code.gates).toEqual(["plan", "pr"]);
-    expect(code.helpers).toEqual(["judge-plan", "judge-pr"]);
+    expect(code.helpers).toEqual(["judge-plan", "judge-pr", "research"]);
     expect(code.hash).toBe(sha256Hex(readFileSync(join(repoRoot, code.file), "utf8")));
     const direct = registry.resolveKind("docs");
     expect(direct.name).toBe("direct");

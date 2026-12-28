@@ -91,7 +91,7 @@ A worker profile is shared and harness-free. It defines what a task kind runs.
 | `kinds` | Non-empty subset of `TASK_KINDS`. No kind is served by two profiles. |
 | `workflow` | Workflow the worker runs: a skill name (`swe-workflow`) or `direct`. |
 | `gates` | Gate names the lane must pass (`plan`, `pr`); empty for none. |
-| `helpers` | Read-only helper names the workflow may start (`judge-plan`, `judge-pr`); empty for none. |
+| `helpers` | Read-only helper names the workflow may start (`judge-plan`, `judge-pr`, `research`); empty for none. |
 
 - An unknown kind or a kind served by two profiles -> registry error. Coverage is checked per
   task at graph validation: a task whose kind has no serving profile, or whose `profile` does not
@@ -158,8 +158,10 @@ request JSON atomically: `{"helper":"judge-plan","prompt":"..."}`. During `colle
 starts one fresh helper session per request in the lane worktree (same model/effort picker, separate tmux
 session), pastes a helper dispatch with the helper skill path, lane brief and result path, waits for the
 result JSON (`verdict: accept|reject`, or `error`), checks git-visible worktree non-mutation, and kills
-the helper session. A missing helper skill, invalid request or timed-out helper writes an `error` result;
-a helper that changes the worktree has its verdict discarded. Helper sessions run one at a time.
+the helper session. Gate helpers (`judge-<gate>`) return a verdict; other helpers such as `research`
+return a free-form cited brief (`{helper, brief}` or `error`) with no verdict or fixed schema. A missing
+helper skill, invalid request or timed-out helper writes an `error` result;
+a helper that changes the worktree has its result discarded. Helper sessions run one at a time.
 Known limits: the worktree check reads git status/HEAD (ignored-file content changes are not seen); the
 judge is the same model family as the worker; quota is charged as run time x model rate (Flash Fast = 3x,
 rounded to the minute), not a flat fee per session.
@@ -341,7 +343,7 @@ brief and returns a fresh `sessionId`; `collect` fails until the M2 `session` ru
   workers learn their role from the dispatch message and do not read binding files.
 - **FR-016**: In-project install copies the orchestrate skill (including its setup guide
   `SETUP.md`), copies
-  missing profile skills (`swe-workflow`, `judge-plan`, `judge-pr`) when available without
+  missing profile skills (`swe-workflow`, `judge-plan`, `judge-pr`, `research`) when available without
   overwriting an existing profile skill, and reports unchanged versus updated files so re-runs are
   idempotent. It adds one marked pointer line to `AGENTS.md`, ignores `.workflow/`, and provides
   helper CLI commands `install`, `validate` and `run`. Harness bindings live once per harness in

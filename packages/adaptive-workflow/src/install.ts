@@ -24,7 +24,7 @@ import { requireRecord, ValidationError } from "./errors.js";
 
 export const ORCHESTRATE_SKILL_REL = ".agents/skills/orchestrate";
 export const SETUP_GUIDE_REL = ".agents/skills/orchestrate/SETUP.md";
-export const PROFILE_SKILLS = ["swe-workflow", "judge-plan", "judge-pr"] as const;
+export const PROFILE_SKILLS = ["swe-workflow", "judge-plan", "judge-pr", "research"] as const;
 
 // Source repo paths for assets that are managed outside this repo's git tree
 // on some machines. The first existing directory wins; a missing skill is
@@ -33,6 +33,7 @@ const PROFILE_SKILL_SOURCES: Record<(typeof PROFILE_SKILLS)[number], readonly st
   "swe-workflow": [".agents/skills/swe-workflow"],
   "judge-plan": [".agents/skills/judge-plan", ".agents/dormant/judge-plan"],
   "judge-pr": [".agents/skills/judge-pr", ".agents/dormant/judge-pr"],
+  research: [".agents/skills/research", ".agents/dormant/research"],
 };
 export const AGENTS_POINTER_START = "<!-- orchestrate:start -->";
 export const AGENTS_POINTER_END = "<!-- orchestrate:end -->";

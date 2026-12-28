@@ -8,6 +8,8 @@ import {
   helperErrorResult,
   helperExchangePaths,
   isHelperResult,
+  isJudgeHelper,
+  parseHelperBriefResult,
   parseHelperRequest,
   parseHelperResultText,
   worktreeSnapshot,
@@ -96,6 +98,46 @@ describe("helper session exchange", () => {
     expect(isHelperResult({ error: "  " })).toBe(false);
     expect(isHelperResult({})).toBe(false);
     expect(isHelperResult({ verdict: "maybe" })).toBe(false);
+  });
+
+  it("treats judge-* helpers as gate helpers and others as free-form brief helpers", () => {
+    expect(isJudgeHelper("judge-plan")).toBe(true);
+    expect(isJudgeHelper("judge-pr")).toBe(true);
+    expect(isJudgeHelper("research")).toBe(false);
+    expect(isJudgeHelper("explore-code")).toBe(false);
+  });
+
+  it("composes a loose brief contract for research instead of a verdict", () => {
+    const message = composeHelperDispatch({
+      helper: "research",
+      skillPath: "/repo/.agents/skills/research/SKILL.md",
+      resultPath: "/repo/.workflow/runs/run-1/helpers/lane-a/results/1-research.json",
+      prompt: "Which API is current for Next.js 15 caching?",
+      brief,
+    });
+    expect(message).toContain("You are a read-only helper: research.");
+    expect(message).toContain("Read and follow this helper skill first: /repo/.agents/skills/research/SKILL.md");
+    expect(message).toContain("Write your brief to: /repo/.workflow/runs/run-1/helpers/lane-a/results/1-research.json");
+    expect(message).toContain("No verdict or fixed schema is required.");
+    expect(message).not.toContain('"verdict" field');
+    expect(message).toContain("Do not modify any repository file or the worktree.");
+    expect(message).toContain("Which API is current for Next.js 15 caching?");
+  });
+
+  it("accepts any non-empty research brief and only explicit JSON errors as errors", () => {
+    expect(parseHelperBriefResult("# Findings\n\nUse `cacheTag`.\n\nSource: https://nextjs.org/docs", "research")).toEqual({
+      helper: "research",
+      brief: "# Findings\n\nUse `cacheTag`.\n\nSource: https://nextjs.org/docs",
+    });
+    expect(parseHelperBriefResult('{"brief":"use cacheTag","sources":["https://nextjs.org/docs"]}', "research")).toEqual({
+      helper: "research",
+      brief: '{"brief":"use cacheTag","sources":["https://nextjs.org/docs"]}',
+    });
+    expect(parseHelperBriefResult('{"error":"search tool unavailable"}', "research")).toEqual({
+      error: "search tool unavailable",
+    });
+    expect(parseHelperBriefResult("   \n", "research")).toBeUndefined();
+    expect(parseHelperBriefResult("", "research")).toBeUndefined();
   });
 
   it("returns no worktree snapshot outside a git repository", () => {
@@ -234,6 +276,21 @@ describe("helper gate evaluation", () => {
     });
     expect(evaluation.accepted).toBe(true);
     expect(evaluation.verdicts[0]?.requestFile).toBe("2-judge-plan.json");
+    expect(evaluation.verdicts[0]?.verdict).toBe("accept");
+  });
+
+  it("ignores non-gate helpers such as research when evaluating gates", () => {
+    const dirs = tempRun();
+    addExchange(dirs, "1-research", "research", { helper: "research", brief: "Use cacheTag." });
+    addExchange(dirs, "2-judge-plan", "judge-plan", { verdict: "accept", checks: [], feedback: "" });
+    const evaluation = evaluateHelperGates({
+      runDir: dirs.runDir,
+      laneId: "lane-a",
+      gates: ["plan"],
+      helpers: ["judge-plan", "research"],
+    });
+    expect(evaluation.accepted).toBe(true);
+    expect(evaluation.verdicts.map((item) => item.helper)).toEqual(["judge-plan"]);
     expect(evaluation.verdicts[0]?.verdict).toBe("accept");
   });
 });
