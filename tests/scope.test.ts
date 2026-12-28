@@ -67,14 +67,12 @@ describe("checkScope", () => {
 
   it("rejects protected paths even when owns covers them", () => {
     expect(PROTECTED_PATHS).toContain(".agents/skills/orchestrate");
-    expect(PROTECTED_PATHS).toContain(".agents/skills/research");
     const wide = { owns: ["."], mustNotTouch: [] };
     const result = checkScope(
       [
         "AGENTS.md",
         "specs/016-outer-layer-orchestration/spec.md",
         ".agents/skills/orchestrate/profiles/direct.md",
-        ".agents/skills/research/SKILL.md",
         ".workflow/runs/run-1/contract.json",
       ],
       wide,
@@ -85,13 +83,11 @@ describe("checkScope", () => {
       "protected",
       "protected",
       "protected",
-      "protected",
     ]);
     expect(result.violations.map((item) => item.matchedPath)).toEqual([
       "AGENTS.md",
       "specs",
       ".agents/skills/orchestrate",
-      ".agents/skills/research",
       ".workflow/runs",
     ]);
   });

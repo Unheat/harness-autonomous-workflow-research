@@ -232,7 +232,7 @@ Three invariants that fall out of it:
 | Hooks | `.agents/hooks/` (e.g. the adapter-write guard), registered per harness |
 | MCP | catalog `~/.agents/catalog/mcps.json` → local `.mcp.json` → generated projections |
 | Policy / exposure | `direct` / `deferred` / `codemode` per server in `.mcp.json` |
-| Orchestration | `swe-workflow` (skill) + `judge-plan` / `judge-pr` (subagents) + optional `research` helper |
+| Orchestration | `swe-workflow` (skill) + `judge-plan` / `judge-pr` (subagents) |
 | Verification | `harness doctor`, `harness heal`, `tests/` parity suite |
 | Solutions memory | [`docs/solutions/`](../solutions) checked before planning |
 

@@ -263,7 +263,7 @@ bump. After it starts, the gates do not move.
 ## Worker sessions and transports
 
 A lane worker is a fresh top-level session with its own context. It runs the inner workflow and
-may start that workflow's read-only helpers (for example `judge-plan`, `judge-pr`, `research`). Depth is
+may start that workflow's read-only helpers (for example `judge-plan`, `judge-pr`). Depth is
 orchestrator -> worker session -> inner subagents. A plain subagent inside the orchestrator session
 is not enough: harnesses cap nesting (Freebuff allows one subagent level) and it inherits the
 orchestrator's session history. Details:
@@ -338,8 +338,7 @@ M2 loads each binding and validates it against the spec 016 field table.
   `base_commit` is the worktree base; `tests:` and `acceptance` go to the plan and PR gates;
   `profile` names the profile file and its hash.
 - **Profiles**:
-  - `swe-workflow` (code): F2P Red, `judge-plan`, implement, `judge-pr`; optional `research`
-    helper for Phase 1 discovery (cited brief, not a gate); helpers start in the
+  - `swe-workflow` (code): F2P Red, `judge-plan`, implement, `judge-pr`; helpers start in the
     binding's `helpers.mode` (`subagent`, `registry`, `session`, or `inline`; `session` uses the
     request/result file exchange; `inline` claims no independent judge). Output: report, evidence,
     branch and commits.
@@ -347,8 +346,6 @@ M2 loads each binding and validates it against the spec 016 field table.
     No F2P or judge gates. Output: report, evidence, artifacts or PR.
 - **Judges**: reuse `.agents/skills/judge-plan` and `.agents/skills/judge-pr`. Fresh context,
   read-only, task plus diff plus evidence plus policy only. A new judge needs calibration first.
-  The optional `research` helper skill (`.agents/skills/research`) returns a free-form cited brief,
-  not a verdict, so it needs no judge calibration.
 - Keep each rule in one file. If a rule appears in two prompts, delete one copy.
 
 ## Layout (target)
