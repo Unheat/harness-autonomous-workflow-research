@@ -215,7 +215,7 @@ Only after no hard case blocks you:
      export capy` prints import JSON). Captain Drive is app-managed and outside
      git: do not claim to write it. Hand the user this text to paste into
      Captain settings -> Instructions:
-     - `AGENTS.md`: "You are the chief for <project>. Follow
+     - `AGENTS.md`: "You are the chief for {project}. Follow
        `.agents/skills/orchestrate/SKILL.md` with binding `capy`. Use crew
        threads as lane workers; give each one a brief, branch/PR and report file.
        Never merge; ask me before any merge."
