@@ -145,6 +145,34 @@ describe("installWorkflow", () => {
     expect(existsSync(extra)).toBe(true);
   });
 
+  it("reports installed profile skills that the target .gitignore ignores", () => {
+    const target = tempTarget();
+    spawnSync("git", ["init", "-q"], { cwd: target });
+    writeFileSync(join(target, ".gitignore"), ".agents/skills/*\n!.agents/skills/\n");
+    const result = installWorkflow({ sourceRoot: repoRoot, target });
+    expect(result.actions).toContain(
+      "profile skill research is ignored by .gitignore; add !.agents/skills/research/",
+    );
+    expect(result.actions).toContain(
+      "profile skill judge-plan is ignored by .gitignore; add !.agents/skills/judge-plan/",
+    );
+
+    writeFileSync(
+      join(target, ".gitignore"),
+      [
+        ".agents/skills/*",
+        "!.agents/skills/",
+        "!.agents/skills/swe-workflow/",
+        "!.agents/skills/judge-plan/",
+        "!.agents/skills/judge-pr/",
+        "!.agents/skills/research/",
+        "",
+      ].join("\n"),
+    );
+    const again = installWorkflow({ sourceRoot: repoRoot, target });
+    expect(again.actions.some((action) => action.includes("is ignored by .gitignore"))).toBe(false);
+  });
+
   it("skips absent profile skills from a minimal source repo but keeps one already in the target", () => {
     const source = tempTarget();
     mkdirSync(join(source, ".agents/skills/orchestrate"), { recursive: true });

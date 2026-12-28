@@ -116,7 +116,9 @@ Collect and state:
   committed before the first real run so lane worktrees contain them.
 - Check `git check-ignore` on the installed skills: if `.gitignore` ignores
   `.agents/skills/*`, tell the user to add `!.agents/skills/<name>/` for each
-  installed skill before committing; never use `git add -f`.
+  installed skill before committing; never use `git add -f`. The installer
+  reports this as `profile skill <name> is ignored by .gitignore; add
+  !.agents/skills/<name>/` in `actions`; it never edits the whitelist itself.
 
 ## 3. Pick the binding and helper mode
 

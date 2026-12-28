@@ -6,6 +6,7 @@
  * nothing. Re-runs report unchanged pieces instead of rewriting them.
  */
 
+import { spawnSync } from "node:child_process";
 import {
   chmodSync,
   cpSync,
@@ -146,6 +147,11 @@ function updateAgentsFile(filePath: string, dryRun: boolean): "created" | "appen
   return action;
 }
 
+function isGitIgnored(target: string, relativePath: string): boolean {
+  const result = spawnSync("git", ["-C", target, "check-ignore", "-q", relativePath], { encoding: "utf8" });
+  return result.status === 0;
+}
+
 function updateGitignoreFile(filePath: string, dryRun: boolean): "created" | "appended" | "unchanged" {
   const existed = existsSync(filePath);
   const current = existed ? readFileSync(filePath, "utf8") : "";
@@ -233,6 +239,12 @@ export function installWorkflow(options: InstallOptions): InstallResult {
       actions.push(`profile skill ${name} already up to date`);
     } else {
       actions.push(`keep existing profile skill ${name} (differs from source)`);
+    }
+    if (
+      (sourceProfileDir !== undefined || existsSync(targetProfileDir)) &&
+      isGitIgnored(target, `.agents/skills/${name}`)
+    ) {
+      actions.push(`profile skill ${name} is ignored by .gitignore; add !.agents/skills/${name}/`);
     }
   }
 
