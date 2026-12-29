@@ -1,0 +1,1 @@
+I’ll inspect the repository for the deprecated 9.0 surface and the existing deprecation/removal tests, then turn that into a minimal, lease-safe task graph.

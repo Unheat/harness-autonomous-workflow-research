@@ -1,0 +1,1 @@
+I’ll inspect the pager implementation, its tests, and the project’s test configuration so the plan targets the actual files and verification commands.

@@ -1,0 +1,1 @@
+I’ll locate the progress bar implementation and existing tests so the plan uses the repository’s actual paths and verification commands.

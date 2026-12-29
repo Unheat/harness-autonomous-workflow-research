@@ -1,0 +1,1 @@
+I’m inspecting `click.Path`’s typing, its callers and overrides, and the repository’s type-check and test configuration so the task graph and verification commands match this checkout.

@@ -1,0 +1,1 @@
+I’ll inspect the progress bar implementation and existing tests to pin exact paths and verification commands.

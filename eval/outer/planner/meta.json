@@ -1,0 +1,122 @@
+{
+  "schema": "outer-planner-meta/v1",
+  "frozen_at": "2026-12-29",
+  "repo": "pallets/click",
+  "window": "merged PRs 2026-01-01..2026-12-29",
+  "method": "Issue links come from merged PR closingIssuesReferences. observed-one-pr: issue closed by one merged PR; split-proven: issue closed by 2+ merged PRs. Base commit is the parent of the first merged linked PR's merge commit; issue comments at or after the first linked PR's created_at are dropped. Labels and provenance are in labels.json; planner inputs are in cases.json only.",
+  "selection_notes": [
+    "pallets/click 2026 history had 16 multi-PR issue links; dedupe by PR group left 10 distinct groups.",
+    "Excluded #3930 (still open on the freeze date) and #3907 (release chore).",
+    "Checked 20 other active repos for multi-PR issues; the few found overlap or depend on each other, so no other repo contributed a disjoint split-proven case.",
+    "Split-proven #2757 is parallel gold (disjoint files, separate docs); the other split-proven cases overlap and are split-needed gold only, per plan.md."
+  ],
+  "dev_test_split": {
+    "test": [
+      "pallets-click-2745",
+      "pallets-click-2819",
+      "pallets-click-2869",
+      "pallets-click-3571",
+      "pallets-click-3572",
+      "pallets-click-2205",
+      "pallets-click-2757",
+      "pallets-click-3156",
+      "pallets-click-3449",
+      "pallets-click-3731"
+    ],
+    "dev": [
+      "pallets-click-3458",
+      "pallets-click-3822",
+      "pallets-click-2899",
+      "pallets-click-3043"
+    ]
+  },
+  "counts": {
+    "test": 10,
+    "dev": 4,
+    "observed_one_pr": 7,
+    "split_proven": 7
+  },
+  "leakage_control": {
+    "cutoff_rule": "comments with created_at >= first linked PR created_at are dropped",
+    "redactions": "HTML template comments removed; PR links replaced with [pull request link removed]; PR numbers replaced with [pull request removed]",
+    "redaction_counts": {
+      "pr_links": 4,
+      "pr_numbers": 2,
+      "html_comments": 5
+    },
+    "workspace": "runner fetches only the base commit (depth 1), removes the remote and leaves no other refs",
+    "network": "codex runs with --sandbox read-only (blocks network and writes) and the prompt forbids network use",
+    "residual": "pallets/click is public; a model may have seen the repository or issue in training. Issue text can mention earlier unrelated PRs/issues; those references stay as issue context unless they are a PR link or PR number."
+  },
+  "other_repos_checked": {
+    "pallets/werkzeug": {
+      "multi_pr_issues": 1,
+      "note": "PRs overlap src/werkzeug/wsgi.py and CHANGES.rst"
+    },
+    "python-poetry/poetry": {
+      "multi_pr_issues": 1,
+      "note": "PRs touch the same poetry.lock and pyproject.toml"
+    },
+    "urfave/cli": {
+      "multi_pr_issues": 2,
+      "note": "PRs overlap docs/v3/binary-size.md and command_setup.go"
+    },
+    "derailed/k9s": {
+      "multi_pr_issues": 1,
+      "note": "PRs overlap README.md; one PR needs the other's API"
+    },
+    "pallets/flask": {
+      "multi_pr_issues": 0
+    },
+    "encode/httpx": {
+      "multi_pr_issues": 0
+    },
+    "Textualize/rich": {
+      "multi_pr_issues": 0
+    },
+    "Textualize/textual": {
+      "multi_pr_issues": 0
+    },
+    "pallets/jinja": {
+      "multi_pr_issues": 0
+    },
+    "encode/starlette": {
+      "multi_pr_issues": 0
+    },
+    "psf/requests": {
+      "multi_pr_issues": 0
+    },
+    "pydantic/pydantic": {
+      "multi_pr_issues": 0
+    },
+    "alecthomas/kong": {
+      "multi_pr_issues": 0
+    },
+    "jesseduffield/lazygit": {
+      "multi_pr_issues": 0
+    },
+    "charmbracelet/lipgloss": {
+      "multi_pr_issues": 0
+    },
+    "charmbracelet/bubbletea": {
+      "multi_pr_issues": 0
+    },
+    "sharkdp/fd": {
+      "multi_pr_issues": 0
+    },
+    "sharkdp/bat": {
+      "multi_pr_issues": 0
+    },
+    "BurntSushi/ripgrep": {
+      "multi_pr_issues": 0
+    },
+    "junegunn/fzf": {
+      "multi_pr_issues": 0
+    }
+  },
+  "limits": [
+    "observed-one-pr does not prove no split was possible.",
+    "The real split is one valid answer, not the only one.",
+    "Report split decisions as rates, not absolute errors. No LLM judge in v1."
+  ]
+}

@@ -1,0 +1,1 @@
+I'll inspect the `edit` command signature, its tests, and nearby typing patterns so the plan is grounded in the repository.

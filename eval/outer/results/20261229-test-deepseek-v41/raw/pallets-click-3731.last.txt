@@ -1,0 +1,1 @@
+I'll inspect the pager implementation and its test surface before drafting the plan.

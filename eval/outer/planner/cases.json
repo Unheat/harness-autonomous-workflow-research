@@ -1,0 +1,459 @@
+{
+  "schema": "outer-planner-cases/v1",
+  "frozen_at": "2026-12-29",
+  "cases": [
+    {
+      "id": "pallets-click-2745",
+      "split": "test",
+      "repo": "pallets/click",
+      "base_commit": "8a2b48901a08b3d2ec3a9bbd151948a9765368c6",
+      "cutoff": "2026-04-21T15:07:15Z",
+      "issue": {
+        "number": 2745,
+        "title": "Modifying `default_map` in callback behaves differently between click 7.1.2 and 8.0.0",
+        "author": "dezsiszabi",
+        "created_at": "2024-06-20T14:10:51Z",
+        "state_at_cutoff": "open",
+        "labels": [
+          "docs",
+          "parsing"
+        ],
+        "body": "Hi,\r\n\r\nI'm trying to upgrade an application from click 7 to click 8 but I'm running into issues.\r\nI was able to reduce the issue to a minimal reproducible example.\r\n\r\nThe following program behaves differently in 7.1.2 and 8.0.0\r\n\r\n```\r\nimport click\r\n\r\ndef load_settings(ctx, param, value):\r\n    # breakpoint()\r\n    if (value is not None):\r\n        ctx.default_map['general_foo'] = value + 'foo'\r\n        ctx.default_map['general_bar'] = value + 'bar'\r\n\r\ndef sanitize_foo(ctx, param, val):\r\n    click.echo('sanitizing foo')\r\n    return val\r\n\r\ndef sanitize_bar(ctx, param, val):\r\n    click.echo('sanitizing bar')\r\n    return val\r\n\r\ndef print_help(ctx, param, value):\r\n    if value:\r\n        ctx.exit()\r\n\r\n@click.command()\r\n@click.option('--general-foo', '--foo', default=None, nargs=2, callback=sanitize_foo)\r\n@click.option('--general-bar', '--bar', default=None, callback=sanitize_bar)\r\n@click.option('--settings', callback=load_settings, default=None, is_eager=True)\r\n@click.pass_context\r\ndef hello(ctx, settings, general_bar, general_foo):\r\n    click.echo(general_foo)\r\n    click.echo(general_bar)\r\n\r\n@click.group()\r\n@click.option('--settings', hidden=True)\r\n@click.pass_context\r\ndef cli(ctx, settings):\r\n    ctx.default_map['hello'] = { 'settings': settings }\r\n\r\ncli.add_command(hello)\r\n\r\nif __name__ == '__main__':\r\n    cli(default_map={})\r\n```\r\n\r\nIn click 7.1.2:\r\n```\r\n(.venv) dezsiszabi@SZABI-PC:~/projects/click-test$ python3 main.py hello --settings hello\r\nsanitizing foo\r\nsanitizing bar\r\n('h', 'e', 'l', 'l', 'o', 'f', 'o', 'o')\r\nhellobar\r\n```\r\n\r\nIn click 8.0.0 (and later):\r\n```\r\n(.venv) dezsiszabi@SZABI-PC:~/projects/click-test$ python3 main.py hello --settings hello\r\nUsage: main.py hello [OPTIONS]\r\nTry 'main.py hello --help' for help.\r\n\r\nError: Invalid value for '--general-foo' / '--foo': Value must be an iterable.\r\n```\r\n\r\nI assume this difference was introduced intentionally, but I'm having a hard time adapting my code and even after reading the changelog multiple times I'm not sure which change in 8.0.0 is causing it exactly.\r\n\r\nNote: the application is basically trying to do this https://jwodder.github.io/kbits/posts/click-config/\r\nI assume the original developer of the application used this guide as well, but unfortunately this is now breaking with 8.0.0 :)\r\n\r\nAny help is appreciated.\r\n\r\nEnvironment:\r\n\r\n- Python version: 3.12.3\r\n- Click version: 8.0.0 to latest\r\n",
+        "comments": []
+      }
+    },
+    {
+      "id": "pallets-click-2819",
+      "split": "test",
+      "repo": "pallets/click",
+      "base_commit": "8c1a0a7abbc1c36f70d1f65f3604acc46c5ce6ab",
+      "cutoff": "2026-07-08T12:19:10Z",
+      "issue": {
+        "number": 2819,
+        "title": "help not resolving automatically",
+        "author": "Rowlando13",
+        "created_at": "2024-12-15T02:14:28Z",
+        "state_at_cutoff": "open",
+        "labels": [
+          "help output"
+        ],
+        "body": "From the docs: \r\n\r\nThe help parameter is implemented in Click in a very special manner. Unlike regular parameters it’s automatically added by Click for any command and it performs automatic conflict resolution. By default it’s called --help, but this can be changed. If a command itself implements a parameter with the same name, the default help parameter stops accepting it. There is a context setting that can be used to override the names of the help parameters called [help_option_names](https://click.palletsprojects.com/en/stable/api/#click.Context.help_option_names).\r\n\r\nWhat is wrong: \r\nHelp does not automatically resolve if there is an arg or kwarg called help. In the sample the file is called help.py\r\n\r\n``` \r\nimport click\r\n\r\n# This works \r\n@click.command()\r\n@click.argument('helps')\r\ndef this_works(helps):\r\n    print(helps)\r\n\r\n# > python -m help this\r\n# this\r\n\r\n# > python -m help --help\r\n# Usage: help.py [OPTIONS] HELPS\r\n\r\n# Options:\r\n#   --help  Show this message and exit.\r\n\r\n# This does not work\r\n@click.command()\r\n@click.argument('help')\r\ndef this_does_not_work(help):\r\n    print(help)\r\n\r\n# > python -m help this\r\n# Usage: help.py [OPTIONS] HELP\r\n# Try 'help.py --help' for help.\r\n\r\n# Error: Invalid value for '--help': 'this' is not a valid boolean.\r\n\r\n# > python -m help --help\r\n# Usage: help.py [OPTIONS] HELP\r\n# Try 'help.py --help' for help.\r\n\r\n# Error: Missing argument 'HELP'.\r\n\r\n# This does not work\r\n@click.command()\r\n@click.option('--help', default='this_2')\r\ndef this_does_not_work_also(help='this_2'):\r\n    print(help)\r\n\r\n# > python -m help \r\n# None\r\n\r\n# > python -m help --help\r\n# Error: Option '--help' requires an argument.\r\n\r\nif __name__ == '__main__':\r\n    #this_works()\r\n    #this_does_not_work()\r\n    this_does_not_work_also()\r\n\r\n```\r\n- Python version: 3.10.15\r\n- Click version: 8.1.7\r\n",
+        "comments": [
+          {
+            "author": "Veebaa",
+            "created_at": "2025-02-13T12:37:07Z",
+            "body": "I have been looking into this and have thought of two solutions for this issue:\n\n1. Detect conflict early and warn the user about it:\n- You could issue an error or a clear warning message when the user defines help as an argument, suggesting they rename it to avoid this conflict with --help.\n- i.e. a safety net for users who would not be aware of this conflict.\n``` \nif 'help' in command.params:\n    raise click.UsageError(\"The parameter name 'help' conflicts with the default '--help' flag. Please choose a different name.\")\n```\n\n2.  Handling the --help flag internally\n- Modify the argument parsing flow to allow the help parameter to be used while still dealing with --help as a special case.\n\n\nI would like to contribute to this issue. How can I help?"
+          },
+          {
+            "author": "Rowlando13",
+            "created_at": "2025-02-17T04:43:11Z",
+            "body": "Great! You verify that you can replicate error and write a test that captures this failure. "
+          },
+          {
+            "author": "Veebaa",
+            "created_at": "2025-02-17T10:52:28Z",
+            "body": "I was able to replicate the errors. I ran 3 tests that capture the errors successfully. I have a created a PR. [pull request removed]"
+          },
+          {
+            "author": "kdeldycke",
+            "created_at": "2026-04-22T08:09:51Z",
+            "body": "This issue is partially covered by [pull request link removed] where I test the case of another option being reused with the `--help` name."
+          },
+          {
+            "author": "kdeldycke",
+            "created_at": "2026-07-08T10:49:49Z",
+            "body": "Given [pull request link removed] , I guess the milestone change to 9.0.0 is just the blast radius of the recent `main` <-> `stable` dance. So I retarget this to 8.5.0 unless an explicit decision is made."
+          }
+        ]
+      }
+    },
+    {
+      "id": "pallets-click-2869",
+      "split": "test",
+      "repo": "pallets/click",
+      "base_commit": "2103e157683c5e4cadc8ee1838df526a54bde9a4",
+      "cutoff": "2026-08-19T06:10:23Z",
+      "issue": {
+        "number": 2869,
+        "title": "Support pathlib.Path in edit filename",
+        "author": "davetapley",
+        "created_at": "2025-03-10T20:15:54Z",
+        "state_at_cutoff": "open",
+        "labels": [
+          "prompt",
+          "typing"
+        ],
+        "body": "Would you welcome a PR to avoid this?\n\n```\nArgument of type \"Path\" cannot be assigned to parameter \"filename\" of type \"str | None\" in function \"edit\"\n  Type \"Path\" is not assignable to type \"str | None\"\n    \"Path\" is not assignable to \"str\"\n    \"Path\" is not assignable to \"None\"Pylance[reportArgumentType](https://github.com/microsoft/pyright/blob/main/docs/configuration.md#reportArgumentType)\n```\n\nEasy workaround with:\n```py\nclick.edit(filename=str(export_common.path))\n```\n\nbut would be nice if didn't need `str`.",
+        "comments": []
+      }
+    },
+    {
+      "id": "pallets-click-3571",
+      "split": "test",
+      "repo": "pallets/click",
+      "base_commit": "8b44edfff7d9a6c895fa804148c16b3a0bc9efb5",
+      "cutoff": "2026-08-15T07:12:12Z",
+      "issue": {
+        "number": 3571,
+        "title": "`click.progressbar` doesn't show full completion when using `show_pos=True` combined with `update_min_steps`",
+        "author": "maarten-ic",
+        "created_at": "2026-06-08T12:10:23Z",
+        "state_at_cutoff": "open",
+        "labels": [
+          "help output"
+        ],
+        "body": "Using a `click.progressbar` with:\n- `update_min_steps` which isn't a divisor of `length`\n- `show_pos=True`\n\nwon't show full completion at the end. This can be reproduced as follows:\n\n```python\nimport time\n\nimport click\n\nwith click.progressbar(\n    range(20),\n    show_pos=True,\n    update_min_steps=7,\n) as bar:\n    for i in bar:\n        time.sleep(0.1)\n```\n\nwith (final) output in the terminal\n\n```text\n  [####################################]  14/20          \n```\n\n**Expected behaviour**: I had expected the output to show `20/20` at the end.\nThis would be consistent with the default percentage formatting, as can be seen by commenting the line `show_pos=True` and re-running the reproduction:\n\n```text\n  [####################################]  100%          \n```\n\nEnvironment:\n\n- Python version: tested with 3.12.3 and 3.14.3\n- Click version: 8.4.1\n",
+        "comments": [
+          {
+            "author": "davidism",
+            "created_at": "2026-06-19T00:17:14Z",
+            "body": "If anyone wants to work on it, they're welcome to. We are not accepting AI generated PRs though. "
+          }
+        ]
+      }
+    },
+    {
+      "id": "pallets-click-3572",
+      "split": "test",
+      "repo": "pallets/click",
+      "base_commit": "6ec99f89261b32f8a50848786eca055e1967659f",
+      "cutoff": "2026-06-30T16:28:05Z",
+      "issue": {
+        "number": 3572,
+        "title": "ANSI codes not stripped from click.confirm after upgrading to click 8.4",
+        "author": "alasdairnicol",
+        "created_at": "2026-06-08T14:41:37Z",
+        "state_at_cutoff": "open",
+        "labels": [
+          "prompt"
+        ],
+        "body": "\nI had failing unit tests after upgrading to click 8.4.1. I was able to address some \nby using `runner.invoke(cmd, color=False)`, but that didn't help for commands\nthat use `click.confirm()`\n\n\n\nThis test script `test_repro.py` replicates the issue.\n```\nimport click\nfrom click.testing import CliRunner\n\n\n@click.command()\ndef cmd():\n    click.echo(click.style('Hello World!', fg='green'))\n\n\n@click.command()\ndef cmd_confirm():\n    click.confirm(click.style('Hello World!', fg='green'), abort=True)\n\n\ndef test_echo_strips_ansi_with_color_false():\n    runner = CliRunner()\n    result = runner.invoke(cmd, color=False)\n    assert result.output == \"Hello World!\\n\"\n\n\ndef test_confirm_strips_ansi_with_color_false():\n    runner = CliRunner()\n    result = runner.invoke(cmd_confirm, input=\"Y\", color=False)\n    assert result.output == \"Hello World! [y/N]: Y\\n\"  # FAILS: ANSI codes present\n```\n\nWith click 8.3.3 both tests pass. With click 8.4.0 and 8.4.1, the `test_confirm_strips_ansi_with_color_false` test fails:\n\n```\nuvx --with click==8.4 pytest test_repro.py\n...\n================================================ FAILURES ================================================\n_______________________________ test_confirm_strips_ansi_with_color_false ________________________________\n\n    def test_confirm_strips_ansi_with_color_false():\n        runner = CliRunner()\n        result = runner.invoke(cmd_confirm, input=\"Y\", color=False)\n>       assert result.output == \"Hello World! [y/N]: Y\\n\"  # FAILS: ANSI codes present\n```\n\n\nThe ansi codes should be stripped when running click.confirm, as they are for click.echo.\n\nEnvironment:\n\n- Python version: 3.13\n- Click version: 8.4.1\n- MacOS\n\n",
+        "comments": []
+      }
+    },
+    {
+      "id": "pallets-click-2205",
+      "split": "test",
+      "repo": "pallets/click",
+      "base_commit": "08b803cf32ceb2ae6a772c62d5da42757a897d44",
+      "cutoff": "2026-11-19T07:21:30Z",
+      "issue": {
+        "number": 2205,
+        "title": "rewrite the parser",
+        "author": "davidism",
+        "created_at": "2022-02-23T15:52:19Z",
+        "state_at_cutoff": "open",
+        "labels": [
+          "parsing"
+        ],
+        "body": "Click currently uses a modified copy of optparse to parse command line arguments. In order to use it, Click creates an entire optparse class structure mirroring the structure that users write, which seems like unnecessary overhead. Click also goes beyond what optparse was intended for, which means there's a lot of working around how optparse works. There are old issues about the processing being an issue, and newer features are also affected because it's hard to manage whether the parser or the processing will get values or raise errors.\r\n\r\nMost of the code in our parser copy isn't even the actual parsing code, it's all the optparse equivalent objects to Click's objects. I've started working on a new parser that works directly from the Click objects, instead of constructing a separate parser structure.\r\n\r\nThe following open issues are related, although I'm not guaranteeing that they'll all be immediately fixed with the rewrite. Some of them are also affected by the processing pipeline, which happens after parsing.\r\n\r\n* https://github.com/pallets/click/issues/473\r\n* https://github.com/pallets/click/issues/590\r\n* https://github.com/pallets/click/issues/602\r\n* https://github.com/pallets/click/issues/611\r\n* https://github.com/pallets/click/issues/619\r\n* https://github.com/pallets/click/issues/680\r\n* https://github.com/pallets/click/issues/742\r\n* https://github.com/pallets/click/issues/1269\r\n* https://github.com/pallets/click/issues/1279\r\n* https://github.com/pallets/click/issues/1322\r\n* https://github.com/pallets/click/issues/1340\r\n* https://github.com/pallets/click/issues/1394\r\n* https://github.com/pallets/click/issues/1489\r\n* https://github.com/pallets/click/issues/1574\r\n* https://github.com/pallets/click/issues/1992",
+        "comments": [
+          {
+            "author": "davidism",
+            "created_at": "2022-03-05T15:52:28Z",
+            "body": "I've got the parser rewritten, and am going through making the tests pass. Things I've noticed so far:\r\n\r\n* The documentation around the syntax that is parsed, how different settings can interact, and how you can get into ambiguous or confusing situations with combinations of settings and option names, needs *way* clearer documentation.\r\n* Even if replacing the parser has no visible effects, I'm going to do it in a 9.0 release, issuing deprecation warnings for related code in 8.1.\r\n* `OptionParser` is exported at the top level, I'll use module-level `__getattr__` to show a deprecation warning.\r\n* There is no reason to have a distinction between `BaseCommand` and `Command`. It seems it was done to allow commands that used other parsers, but nothing about `Command` prevents that, the developer could already override `parse_args` without needing `BaseCommand`. It also makes type annotations more complicated. I'll deprecate `BaseCommand` in the same way I did `BaseRequest` in Werkzeug.\r\n* Similarly, there's probably not a need to distinguish `MultiCommand` from `Group`, but I haven't looked at that as much yet.\r\n* `Context` has three settings, `allow_extra_args`, `allow_interspersed_args`, and `ignore_unknown_options`, that all take defaults based on class attributes on `Command` and `Group`, but can also be overridden by `context_settings`. These settings affect how the parser works, and should probably not be exposed to users. Mainly, `allow_extra_args` should not be a documented way to capture arguments in user code, as it mixes the state the processing pipeline works with for sub/chained commands with information the user might want. Instead, if users explicitly want extra args, they should use `argument(nargs=-1)`. (On a side note, it's weird that one of them is `ignore` and the other two are `allow`.)\r\n* There doesn't seem to be a reason for the distinction between `ctx.args` and `ctx.protected_args`. They are split after parameter parsing and processing, then immediately re-joined in the invoke step. The split was introduced as part of chaining at some point, but it's not clear why it was need for it, I removed it and everything still works.\r\n* To accommodate how the current parser works, some parsing errors are raised immediately, and some are handled in later processing.\r\n* The exceptions are not very consistent in terms of how they're created, whether they generate a message themselves, and what information they track. There could probably be fewer exception subclasses.\r\n* There is no way to parse args without processing them. It might be useful to extract that \r\n* There is way more customizability than is documented. For example, after parsing, each parameter processes its value. But that processing is passed the list of extra args, and _can return a modified list_, so parameter processing can affect other parameters and extra args."
+          },
+          {
+            "author": "ofek",
+            "created_at": "2024-09-16T05:09:52Z",
+            "body": "Has this been merged?"
+          },
+          {
+            "author": "davidism",
+            "created_at": "2024-09-16T05:41:08Z",
+            "body": "no, I haven't had time to finish it yet"
+          },
+          {
+            "author": "ofek",
+            "created_at": "2024-09-16T06:02:04Z",
+            "body": "Ah okay, just wanted to check! Do you happen to have an estimate of the potential decrease in import/load time?"
+          },
+          {
+            "author": "ofek",
+            "created_at": "2025-03-28T21:13:06Z",
+            "body": "> * `Context` has three settings, `allow_extra_args`, `allow_interspersed_args`, and `ignore_unknown_options`, that all take defaults based on class attributes on `Command` and `Group`, but can also be overridden by `context_settings`. These settings affect how the parser works, and should probably not be exposed to users.\n\nI use `ignore_unknown_options` very frequently to capture arbitrary arguments (without users having to always supply `--`) in order to pass everything to some other CLI. Please don't remove that one 😅 "
+          }
+        ]
+      }
+    },
+    {
+      "id": "pallets-click-2757",
+      "split": "test",
+      "repo": "pallets/click",
+      "base_commit": "878de46100e9c29aea9dab5b385b8116863cb5e3",
+      "cutoff": "2026-04-05T23:27:13Z",
+      "issue": {
+        "number": 2757,
+        "title": "document how to create a standalone application",
+        "author": "davidism",
+        "created_at": "2024-07-31T00:28:07Z",
+        "state_at_cutoff": "open",
+        "labels": [
+          "docs"
+        ],
+        "body": "Investigate and document how to package a Click project with [Briefcase](https://briefcase.readthedocs.io/en/stable/) so that it becomes a standalone executable that does not require installing Python or dependencies.",
+        "comments": [
+          {
+            "author": "john0isaac",
+            "created_at": "2024-08-11T00:06:26Z",
+            "body": "I have a click package and wanted to help, this is all I needed to do in order for me to package it with briefcase.\r\n\r\n- Just add Briefcase setup to the `pyproject.toml`\r\n- Create `__main__.py` and execute the main function in it as they rely on it.\r\n- Run `briefcase dev -- arg1 arg2 ...` to test the package.\r\n- Run `briefcase create` to download and install required packages.\r\n- Run `briefcase package` to produce the executable.\r\n\r\nThese are the changes I needed to do:\r\nhttps://github.com/john0isaac/markdown-checker/[pull request removed]/files\r\n\r\nHappy to raise a PR to document it."
+          },
+          {
+            "author": "davidism",
+            "created_at": "2024-08-13T03:46:16Z",
+            "body": "Sure, check out [Flask's deploying docs](https://flask.palletsprojects.com/page/deploying) for an idea of the format and level of detail that might be appropriate. Like those docs, we'd eventually want different pages for different common tools, such as pyinstaller or cx_freeze. Not saying you need to be the one to write all those though, I'd be happy with briefcase only at this point."
+          },
+          {
+            "author": "ofek",
+            "created_at": "2024-09-29T03:59:31Z",
+            "body": "In case it helps, I wrote PyApp to easily distribute Python applications (mostly CLIs) https://github.com/ofek/pyapp"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pallets-click-3156",
+      "split": "test",
+      "repo": "pallets/click",
+      "base_commit": "4f776f287abe8ccccad8085ecfd8e1dbf33466f0",
+      "cutoff": "2026-12-10T00:32:26Z",
+      "issue": {
+        "number": 3156,
+        "title": "Remove deprecated code for 9.0",
+        "author": "Rowlando13",
+        "created_at": "2025-11-22T19:08:51Z",
+        "state_at_cutoff": "open",
+        "labels": [
+          "parsing"
+        ],
+        "body": "\n\n",
+        "comments": [
+          {
+            "author": "Rowlando13",
+            "created_at": "2026-05-18T23:13:21Z",
+            "body": "Should do this for next feature release"
+          },
+          {
+            "author": "kdeldycke",
+            "created_at": "2026-05-22T13:46:02Z",
+            "body": "Superseeded by https://github.com/pallets/click/issues/3481"
+          },
+          {
+            "author": "davidism",
+            "created_at": "2026-05-22T15:02:07Z",
+            "body": "Deprecated code, such as `BaseCommand`, the parser module, etc, different than remaining compat stuff in that issue."
+          },
+          {
+            "author": "kdeldycke",
+            "created_at": "2026-05-22T15:03:34Z",
+            "body": "> Deprecated code, such as `BaseCommand`, the parser module, etc, different than remaining compat stuff in that issue.\n\nMake sense, these are still lingering in the code base. Targeting 9.0 then."
+          },
+          {
+            "author": "Rowlando13",
+            "created_at": "2026-07-17T19:29:30Z",
+            "body": "This is vague and redundant. Going to close see #3154 as 9.0 gets closer. "
+          },
+          {
+            "author": "kdeldycke",
+            "created_at": "2026-07-17T19:58:50Z",
+            "body": "> This is vague and redundant. Going to close see [#3154](https://github.com/pallets/click/issues/3154) as 9.0 gets closer.\n\nI guess you created this issue as a reminder of the first task to do as soon as we prepare 9.0.0, which is removing all deprecated code right? So why not keep this open an keep an inventory of stuff to delete in the body of that issue?"
+          },
+          {
+            "author": "kdeldycke",
+            "created_at": "2026-12-01T10:29:38Z",
+            "body": "Some of the deprecated code is being removed by [pull request link removed]"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pallets-click-3449",
+      "split": "test",
+      "repo": "pallets/click",
+      "base_commit": "a5f5aa6d4012d256ccca24638f2642fc371e9f77",
+      "cutoff": "2026-05-19T19:45:38Z",
+      "issue": {
+        "number": 3449,
+        "title": "\"I/O operation on closed file\" error with CliRunner and echo_via_pager under 8.4",
+        "author": "mschmitzer",
+        "created_at": "2026-05-18T07:18:55Z",
+        "state_at_cutoff": "open",
+        "labels": [
+          "test runner"
+        ],
+        "body": "When `echo_via_pager` is used in the command, `CliRunner.invoke` fails with:\n\n> ValueError: I/O operation on closed file.\n\nThis started happening with Click 8.4, does not happen with 8.3.3.\n\nReproducer:\n```python\nfrom click import command, echo_via_pager\nfrom click.testing import CliRunner\n\n@command()\ndef cli():\n    echo_via_pager(\"Hello, Click!\")\n\nrunner = CliRunner()\nrunner.invoke(cli)\n```\n\nTraceback:\n```\nTraceback (most recent call last):\n  File \".../echo_via_pager.py\", line 11, in <module>\n    runner.invoke(cli)\n    ~~~~~~~~~~~~~^^^^^\n  File \".../.venv/echo-via-pager/lib/python3.13/site-packages/click/testing.py\", line 676, in invoke\n    sys.stdout.flush()\n    ~~~~~~~~~~~~~~~~^^\nValueError: I/O operation on closed file.\n```\n\nEnvironment:\n\n- OS: Ubuntu 24.04.4, Linux 6.17\n- Python version: 3.13.5\n- Click version: 8.4\n",
+        "comments": [
+          {
+            "author": "frenzymadness",
+            "created_at": "2026-05-18T10:58:46Z",
+            "body": "I ran into exactly the same issue when I tried to update click in Fedora Linux. 1 test failed, and 189 ended with errors all with the same error: `ValueError: I/O operation on closed file.`."
+          },
+          {
+            "author": "anlambert",
+            "created_at": "2026-05-18T12:35:01Z",
+            "body": "Same issue on our side after upgrading click to 8.4, see [test output logs](https://jenkins.softwareheritage.org/job/DENV/job/tests/3261/artifact/swh-storage.log/*view*/).\n\nLooks like a regression introduced by commit https://github.com/pallets/click/commit/c69643b60cf971cd5d8e5d3902632807ceab9b8f as the new `get_pager_file` function used in `echo_via_pager` implementation returns a context manager wrapping a `TextIO`. So when the wrapped `TextIO` is `sys.stdout`, it is automatically closed when exiting the context manager."
+          },
+          {
+            "author": "ChrisPappalardo",
+            "created_at": "2026-05-19T17:13:20Z",
+            "body": "Picking up this issue at pycon2026."
+          }
+        ]
+      }
+    },
+    {
+      "id": "pallets-click-3731",
+      "split": "test",
+      "repo": "pallets/click",
+      "base_commit": "9c4dfdaebe0e6b2aabc566eb81f6f10eb5cd6ea1",
+      "cutoff": "2026-07-31T16:15:10Z",
+      "issue": {
+        "number": 3731,
+        "title": "echo_via_pager on Windows fails with WinError 32, masking a TypeError from writing str to a binary temp file (8.4.0 regression)",
+        "author": "bwright2810",
+        "created_at": "2026-07-28T16:56:19Z",
+        "state_at_cutoff": "closed",
+        "labels": [
+          "rejected AI"
+        ],
+        "body": "On Windows, `click.echo_via_pager()` fails with a `PermissionError: [WinError 32]` naming a temp file. The reported error is cleanup noise masking the real one: a `TypeError` from writing `str` into a binary-mode temp file.\n\nRegression introduced in 8.4.0 by the `get_pager_file` / `_pager_contextmanager` rewrite. Reproduced on 8.4.0, 8.4.1, 8.4.2, and the code shape is unchanged on `main`.\n\nWindows-only. `_pipepager`'s `Popen(..., text=True).stdin` is a `TextIOWrapper` with a real `.buffer`, so POSIX takes a different path and is unaffected.\n\n### Cause\n\n`_tempfilepager` yields a `NamedTemporaryFile(mode=\"wb\")` to the caller:\n\n```python\nf = tempfile.NamedTemporaryFile(mode=\"wb\", delete=False)\ntry:\n    yield t.cast(t.BinaryIO, f), encoding, color\n```\n\n`get_pager_file` then decides whether to wrap it for text writes:\n\n```python\nif _has_binary_buffer(stream):\n    wrapper = MaybeStripAnsi(stream.buffer, color=color, encoding=encoding)\n    stream = wrapper\n```\n\n`_has_binary_buffer` is `getattr(stream, \"buffer\", None) is not None`. A `NamedTemporaryFile` returns a `_TemporaryFileWrapper`, which has **no** `.buffer` attribute, so the check is False and the text wrapper is never installed. `echo_via_pager` then writes `str` directly to a binary handle:\n\n```\nTypeError: a bytes-like object is required, not 'str'\n```\n\nThat exception unwinds into `_tempfilepager`'s cleanup:\n\n```python\nfinally:\n    os.unlink(f.name)\n```\n\nThe handle is still open in the same process, and Windows will not unlink an open file, so `PermissionError` replaces the `TypeError` and becomes the only thing the user sees. Anyone hitting this will reasonably suspect antivirus or file locking rather than a type error.\n\nSide effect of the same masking: when the paging path *does* succeed the file is closed first, so the `finally` is only reachable in a broken state.\n\n### Reproduction\n\nNeeds a tty on stdin/stdout to reach `_tempfilepager`, so this forces the branch to stay runnable under captured stdio:\n\n```python\nimport click\nfrom click import _termui_impl as ti\n\nti.isatty = lambda stream: True\nti.WIN = True\n\nclick.echo_via_pager(f\"line {i}\\n\" for i in range(50))\n```\n\n```\n  File \"click/termui.py\", line 346, in echo_via_pager\n    with get_pager_file(color=color) as pager:\n  File \"click/_termui_impl.py\", line 633, in _tempfilepager\n    os.unlink(f.name)\nPermissionError: [WinError 32] The process cannot access the file because it is being used by another process: 'C:\\...\\Temp\\tmpsswp_chu'\n```\n\nOn a real Windows terminal, no monkeypatching needed — any output taller than the window reproduces it. Surfacing the masked error:\n\n```python\nfrom click import _termui_impl as ti\ngen = ti._tempfilepager([\"cat\"], color=False)\nf, enc, color = gen.__enter__()\nf.write(\"line\\n\")   # TypeError: a bytes-like object is required, not 'str'\n```\n\n### Downstream impact\n\nFound via [mycli](https://github.com/dbcli/mycli) 2.7.0, which pins `click~=8.4.2` and calls `echo_via_pager` whenever query output exceeds the terminal. Any `SHOW TABLES` on a database with more tables than terminal rows dies with WinError 32. Pinning `click==8.3.3` is a clean workaround, since the pre-8.4 `_tempfilepager` buffered and encoded internally rather than yielding the handle.\n\n### Suggested fix\n\nWrap the temp file so it both accepts `str` and satisfies the `.buffer` check, and close before unlinking:\n\n```diff\n-    f = tempfile.NamedTemporaryFile(mode=\"wb\", delete=False)\n+    raw = tempfile.NamedTemporaryFile(mode=\"wb\", delete=False)\n+    filename = raw.name\n+    f = io.TextIOWrapper(raw, encoding=encoding)\n     try:\n-        yield t.cast(t.BinaryIO, f), encoding, color\n-        f.flush()\n-        f.close()\n-        subprocess.call([str(cmd_path), f.name])\n+        yield f, encoding, color\n+        f.flush()\n+        f.close()\n+        subprocess.call([str(cmd_path), filename])\n     finally:\n-        os.unlink(f.name)\n+        if not f.closed:\n+            f.close()\n+        os.unlink(filename)\n```\n\nCapturing `filename` up front matters because `f.name` is not reachable through the wrapper the same way. Guarding `f.close()` in the `finally` is what stops a mid-write exception from turning into WinError 32 and hiding itself.\n\nVerified locally: `str` writes are accepted, the pager subprocess receives the content, and the unlink succeeds.\n\nTwo alternatives if you'd rather not change the yielded type:\n\n- Have `_has_binary_buffer` also accept objects exposing a `file` attribute (`_TemporaryFileWrapper.file`), keeping the yield binary.\n- Use `tempfile.mkstemp()` + `open(filename, \"w\", encoding=...)`, which sidesteps the wrapper class entirely.\n\n### Environment\n\n- Windows 11, Python 3.11\n- click 8.4.0 / 8.4.1 / 8.4.2 all affected; 8.3.3 not affected\n- `PAGER` unset and set to `less` both reproduce; `less` present on PATH\n",
+        "comments": [
+          {
+            "author": "davidism",
+            "created_at": "2026-07-28T17:42:22Z",
+            "body": "Please resubmit this in your own words, this wall of AI generated text is impenetrable. See our LLM/AI policy: https://palletsprojects.com/contributing/llm-ai"
+          },
+          {
+            "author": "bwright2810",
+            "created_at": "2026-07-28T23:19:16Z",
+            "body": "@davidism all good, was just trying to contribute back for the windows user base. Thanks for your work. Will submit one written by hand when I'm able to prioritize it. "
+          },
+          {
+            "author": "davidism",
+            "created_at": "2026-07-29T00:03:12Z",
+            "body": "Be sure to read that link I posted, it's important."
+          }
+        ]
+      }
+    },
+    {
+      "id": "pallets-click-3458",
+      "split": "dev",
+      "repo": "pallets/click",
+      "base_commit": "4b24a6c8f6658ef89fd6db4dcaf8ee88eef75dfa",
+      "cutoff": "2026-05-20T00:09:11Z",
+      "issue": {
+        "number": 3458,
+        "title": "`get_parameter_source()` returns `None` in 8.4.0",
+        "author": "lemon24",
+        "created_at": "2026-05-18T15:04:52Z",
+        "state_at_cutoff": "open",
+        "labels": [
+          "parsing"
+        ],
+        "body": "Starting with 8.4, get_parameter_source() returns None.\n\nRepro:\n\n```python\nimport click\n\nclass Source(click.ParamType):\n    name = \"source\"\n    def convert(self, value, param, ctx):\n        return {'value': value, 'source': ctx.get_parameter_source(param.name)}\n\n@click.command\n@click.option('--default', type=Source(), default='/tmp/file')\n@click.option('--nodefault', type=Source())\ndef main(default, nodefault):\n    print(\"default:\", default)\n    print(\"nodefault:\", nodefault)\n\nif __name__ == '__main__':\n    main()\n```\n\nOutput:\n\n```console\n$ pip install click==8.4.0 -q\n$ python source.py                  \ndefault: {'value': '/tmp/file', 'source': None}\nnodefault: None\n$ python source.py --default cli --nodefault cli\ndefault: {'value': 'cli', 'source': None}\nnodefault: {'value': 'cli', 'source': None}\n\n$ pip install click==8.3.3 -q                   \n$ python source.py                              \ndefault: {'value': '/tmp/file', 'source': <ParameterSource.DEFAULT: 5>}\nnodefault: None\n$ python source.py --default cli --nodefault cli\ndefault: {'value': 'cli', 'source': <ParameterSource.COMMANDLINE: 2>}\nnodefault: {'value': 'cli', 'source': <ParameterSource.COMMANDLINE: 2>}\n```\n\nEnvironment:\n\n- Python version: 3.14.4 (seems to happen on all versions, on both macOS and Linux)\n- Click version: 8.4.0\n",
+        "comments": []
+      }
+    },
+    {
+      "id": "pallets-click-3822",
+      "split": "dev",
+      "repo": "pallets/click",
+      "base_commit": "7944461a80b780d060899c8835acab3c273a04a6",
+      "cutoff": "2026-09-08T10:36:02Z",
+      "issue": {
+        "number": 3822,
+        "title": "`click.Path` should be generic on `path_type`",
+        "author": "edgarrmondragon",
+        "created_at": "2026-09-01T00:05:35Z",
+        "state_at_cutoff": "open",
+        "labels": [
+          "typing"
+        ],
+        "body": "Click 8.5.0 made `click.prompt` and `click.ParamType` generic, so the return type of `click.prompt` is now normally clever enough to reveal the actual type of the value as converted from raw input.\n\nHowever, `click.Path` has a `path_type` parameter to which the input is converted, but  that information is not reflected in the return type of `click.Path.convert`, so it's always typed as `str | bytes | os.PathLike[str]`, regardless of the value of `path_type`.\n\n```python\n# mre.py\nimport pathlib\n\nfrom typing_extensions import assert_type\n\nimport click\n\nmy_type = click.Path(file_okay=False, path_type=pathlib.Path)\npath = click.prompt(\"Enter a name\", type=my_type)\n\n# expected: pathlib.Path, actual: str | bytes | os.PathLike[str]\nassert_type(path, pathlib.Path)\n```\n\nI checked the above MRE with mypy and pyright, as well as ty for completeness, on a local clone of the repo @ `main`:\n\n```console\n$ uv run mypy mre.py\nmre.py:12: error: Expression is of type \"str | bytes | PathLike[str]\", not \"Path\"  [assert-type]\n    assert_type(path, pathlib.Path)\n    ^\nFound 1 error in 1 file (checked 1 source file)\n```\n\n```console\n$ uv run pyright mre.py\nWARNING: there is a new pyright version available (v1.1.408 -> v1.1.411).\nPlease install the new version or set PYRIGHT_PYTHON_FORCE_VERSION to `latest`\n\n/Users/edgarramirez/Contrib/pallets/click/mre.py\n  /Users/edgarramirez/Contrib/pallets/click/mre.py:12:13 - error: \"assert_type\" mismatch: expected \"Path\" but received \"str | bytes | PathLike[str]\" (reportAssertTypeFailure)\n1 error, 0 warnings, 0 informations\n```\n\n```console\n$ uv run ty check mre.py\nerror[type-assertion-failure]: Argument does not have asserted type `Path`\n  --> mre.py:12:1\n   |\n12 | assert_type(path, pathlib.Path)\n   | ^^^^^^^^^^^^----^^^^^^^^^^^^^^^\n   |             |\n   |             Inferred type is `str | bytes | PathLike[str]`\ninfo: `Path` and `str | bytes | PathLike[str]` are not equivalent types\n\nFound 1 diagnostic\n```\n\nI expect the return type of `click.prompt` to match the `path_type` value passed to `click.Path`.\n\nEnvironment:\n\n- Python version: 3.14\n- Click version: 8.5.0\n",
+        "comments": [
+          {
+            "author": "edgarrmondragon",
+            "created_at": "2026-09-01T01:01:54Z",
+            "body": "Hmm @MarkGus0, please don't spam the maintainers with slop PRs before they even get a chance to look at the issue."
+          },
+          {
+            "author": "kdeldycke",
+            "created_at": "2026-09-01T06:00:39Z",
+            "body": "Thanks @edgarrmondragon for the report! For context, this was introduced in [pull request link removed] . I might have made a mistake while trying to push that PR to clear the backlog. @AndreasBackx any feedback on this issue?"
+          },
+          {
+            "author": "AndreasBackx",
+            "created_at": "2026-09-05T16:14:49Z",
+            "body": "@kdeldycke it makes entire sense. We both probably missed it because we just don't have the strictest type checking enabled. I think some of the stricter type checker settings would complain about no generics on `type` and this would've been spotted."
+          }
+        ]
+      }
+    },
+    {
+      "id": "pallets-click-2899",
+      "split": "dev",
+      "repo": "pallets/click",
+      "base_commit": "e0d1678ebc10cc663f2bc1973e0399b31415f8db",
+      "cutoff": "2026-05-18T20:05:41Z",
+      "issue": {
+        "number": 2899,
+        "title": "running tests in parallel with `tox p` fails",
+        "author": "davidism",
+        "created_at": "2025-05-11T13:11:03Z",
+        "state_at_cutoff": "open",
+        "labels": [
+          "test runner"
+        ],
+        "body": "Running tests in parallel with `tox p` fails, meaning I have to run all local test envs serially right now. It seems that the detected terminal environment is different in parallel mode, causing the pager tests to fail.\n\n```\nFAILED tests/test_utils.py::test_echo_via_pager[test0-cat] - AssertionError: Unexpected pager output in test case 'Plain string argument'\n```",
+        "comments": [
+          {
+            "author": "Rowlando13",
+            "created_at": "2025-05-12T03:57:28Z",
+            "body": "Shouldn't it fail? Don't some test s use click's testing which is not thread safe. "
+          },
+          {
+            "author": "davidism",
+            "created_at": "2025-05-12T04:09:42Z",
+            "body": "It worked until the changes to the pager, and only fail on the pager test. I made sure everything ran correctly with `tox p` in all projects, it makes pre-checking a PR way faster."
+          },
+          {
+            "author": "Rowlando13",
+            "created_at": "2025-05-12T04:22:02Z",
+            "body": "I agree. What did you do? I was just planning on looking some tests"
+          },
+          {
+            "author": "Rowlando13",
+            "created_at": "2025-05-12T04:31:20Z",
+            "body": "There are multiple instances of this: \n\n```python\ndef test_file_args(runner):\n    @click.command()\n    @click.argument(\"input\", type=click.File(\"rb\"))\n    @click.argument(\"output\", type=click.File(\"wb\"))\n    def inout(input, output):\n        while True:\n            chunk = input.read(1024)\n            if not chunk:\n                break\n            output.write(chunk)\n\n    with runner.isolated_filesystem():\n        result = runner.invoke(inout, [\"-\", \"hello.txt\"], input=\"Hey!\")\n        assert result.output == \"\"\n        assert result.exit_code == 0\n        with open(\"hello.txt\", \"rb\") as f:\n            assert f.read() == b\"Hey!\"\n\n        result = runner.invoke(inout, [\"hello.txt\", \"-\"])\n        assert result.output == \"Hey!\"\n        assert result.exit_code == 0\n```\n\nSeems like the `isolated_filesystem()` would not be thread safe. "
+          }
+        ]
+      }
+    },
+    {
+      "id": "pallets-click-3043",
+      "split": "dev",
+      "repo": "pallets/click",
+      "base_commit": "c69643b60cf971cd5d8e5d3902632807ceab9b8f",
+      "cutoff": "2025-10-26T16:10:03Z",
+      "issue": {
+        "number": 3043,
+        "title": "Multi-line help text is not handled correctly in fish",
+        "author": "kidonng",
+        "created_at": "2025-08-19T05:35:06Z",
+        "state_at_cutoff": "open",
+        "labels": [
+          "shell completion"
+        ],
+        "body": "Multi-line help text (e.g. `help=\"\\b\\nAttachment with explicit mimetype,\\n--at image.jpg image/jpeg\"`) causes error when doing shell completion in fish.\n\n# How to replicate\n\nFrom [simonw/llm](https://github.com/simonw/llm/blob/921fae9a0ad3d664a872e35e4639b16089b61c1d/llm/cli.py#L365-L373):\n\n```py\n@click.option(\n    \"attachment_types\",\n    \"--at\",\n    \"--attachment-type\",\n    type=(str, str),\n    multiple=True,\n    callback=attachment_types_callback,\n    help=\"\\b\\nAttachment with explicit mimetype,\\n--at image.jpg image/jpeg\",\n)\n```\n\nType `llm --`, then press <kbd>Tab</kbd> to complete, observe the following error output:\n\n```shellsession\n$ llm --\nstring split: --at image.jpg image/jpeg: unknown option\n\n/opt/homebrew/share/fish/vendor_completions.d/llm.fish (line 1):\nstring split \",\" $completion\n^\nin command substitution\n\tcalled on line 5 of file /opt/homebrew/share/fish/vendor_completions.d/llm.fish\nin function '_llm_completion'\nin command substitution\n\n(Type 'help string' for related documentation)\ntest: Missing argument at index 3\n= dir\n      ^\n/opt/homebrew/share/fish/vendor_completions.d/llm.fish (line 7):\n        if test $metadata[1] = \"dir\";\n           ^\nin function '_llm_completion'\nin command substitution\ntest: Missing argument at index 3\n= file\n       ^\n/opt/homebrew/share/fish/vendor_completions.d/llm.fish (line 9):\n        else if test $metadata[1] = \"file\";\n                ^\nin function '_llm_completion'\nin command substitution\ntest: Missing argument at index 3\n= plain\n        ^\n/opt/homebrew/share/fish/vendor_completions.d/llm.fish (line 11):\n        else if test $metadata[1] = \"plain\";\n                ^\nin function '_llm_completion'\nin command substitution\nstring split: --at image.jpg image/jpeg: unknown option\n\n/opt/homebrew/share/fish/vendor_completions.d/llm.fish (line 1):\nstring split \",\" $completion\n^\nin command substitution\n\tcalled on line 5 of file /opt/homebrew/share/fish/vendor_completions.d/llm.fish\nin function '_llm_completion'\nin command substitution\n\n(Type 'help string' for related documentation)\ntest: Missing argument at index 3\n= dir\n      ^\n/opt/homebrew/share/fish/vendor_completions.d/llm.fish (line 7):\n        if test $metadata[1] = \"dir\";\n           ^\nin function '_llm_completion'\nin command substitution\ntest: Missing argument at index 3\n= file\n       ^\n/opt/homebrew/share/fish/vendor_completions.d/llm.fish (line 9):\n        else if test $metadata[1] = \"file\";\n                ^\nin function '_llm_completion'\nin command substitution\ntest: Missing argument at index 3\n= plain\n        ^\n/opt/homebrew/share/fish/vendor_completions.d/llm.fish (line 11):\n        else if test $metadata[1] = \"plain\";\n                ^\nin function '_llm_completion'\nin command substitution\n```\n\n# Analysis\n\nObtaining raw completion from click:\n\n```shellsession\n$ env _LLM_COMPLETE=fish_complete COMP_WORDS='llm --' COMP_CWORD='--' llm\nplain,--system\tSystem prompt to use\nplain,--model\tModel to use\nplain,--database\tPath to log database\nplain,--query\tUse first model matching these strings\nplain,--attachment\tAttachment path or URL or -\nplain,--at\nAttachment with explicit mimetype,\n--at image.jpg image/jpeg\nplain,--attachment-type\nAttachment with explicit mimetype,\n--at image.jpg image/jpeg\nplain,--tool\tName of a tool to make available to the model\nplain,--functions\tPython code block or file path defining functions to register as tools\nplain,--td\tShow full details of tool executions\nplain,--tools-debug\tShow full details of tool executions\nplain,--ta\tManually approve every tool execution\nplain,--tools-approve\tManually approve every tool execution\nplain,--cl\tHow many chained tool responses to allow, default 5, set 0 for unlimited\nplain,--chain-limit\tHow many chained tool responses to allow, default 5, set 0 for unlimited\nplain,--option\tkey/value options for the model\nplain,--schema\tJSON schema, filepath or ID\nplain,--schema-multi\tJSON schema to use for multiple results\nplain,--fragment\tFragment (alias, URL, hash or file path) to add to the prompt\nplain,--sf\tFragment to add to system prompt\nplain,--system-fragment\tFragment to add to system prompt\nplain,--template\tTemplate to use\nplain,--param\tParameters for template\nplain,--no-stream\tDo not stream output\nplain,--no-log\tDon't log to database\nplain,--log\tLog prompt and response to the database\nplain,--continue\tContinue the most recent conversation.\nplain,--cid\tContinue the conversation with the given ID.\nplain,--conversation\tContinue the conversation with the given ID.\nplain,--key\tAPI key to use\nplain,--save\tSave prompt with this template name\nplain,--async\tRun prompt asynchronously\nplain,--usage\tShow token usage\nplain,--extract\tExtract first fenced code block\nplain,--xl\tExtract last fenced code block\nplain,--extract-last\tExtract last fenced code block\nplain,--help\tShow this message and exit.\n```\n\nObserve that option with multi-line help text is not escaped/handled:\n\n```\nplain,--at\nAttachment with explicit mimetype,\n--at image.jpg image/jpeg\nplain,--attachment-type\nAttachment with explicit mimetype,\n--at image.jpg image/jpeg\n```\n\nWhich causes unexpected arguments passed to `string split`, causing the error:\n\nhttps://github.com/pallets/click/blob/9b13d463a4e2b455310f39122d5e6135abf3835e/src/click/shell_completion.py#L183\n\n# Environment\n\n- Python version: 3.13.7\n- Click version: 8.2.1\n- Fish version: 4.0.2",
+        "comments": [
+          {
+            "author": "ReneSoltes",
+            "created_at": "2025-10-03T12:58:09Z",
+            "body": "Hi! I’d like to work on this issue. Please let me know if anyone is already working on it or if you have any preference for the fix."
+          }
+        ]
+      }
+    }
+  ]
+}

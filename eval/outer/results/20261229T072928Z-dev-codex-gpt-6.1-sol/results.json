@@ -1,0 +1,441 @@
+{
+  "schema": "outer-planner-results/v1",
+  "run_id": "20261229T072928Z-dev-codex-gpt-6.1-sol",
+  "started_at": "2026-12-29T07:29:28Z",
+  "finished_at": "2026-12-29T07:31:05Z",
+  "split": "dev",
+  "bundle": {
+    "dir": "eval/outer/planner",
+    "manifest_sha256": "0480007e2c1a526e0ea73e01ecc8907809271a954a4ae03e09f534bf7515aa0a",
+    "files": [
+      {
+        "file": "cases.json",
+        "sha256": "7b7c6f87ebfb7b64bab1eb1c2cfad10689e597e25c7f73dae12dd763a226f05e"
+      },
+      {
+        "file": "labels.json",
+        "sha256": "0c36736d5c10322c5a507fef77e81f107cc51e2ac79465d94feb82951dbba4a6"
+      },
+      {
+        "file": "meta.json",
+        "sha256": "53f868590c380f188e3daf5582245d8cd7698bf620a83da42f58e8c6fe2fd92d"
+      }
+    ],
+    "meta_frozen_at": "2026-12-29"
+  },
+  "config": {
+    "backend": "codex",
+    "model": "gpt-6.1-sol",
+    "reasoning": "medium",
+    "sandbox": "read-only",
+    "network": "blocked by codex read-only sandbox; prompt forbids network use",
+    "timeout_seconds": 900,
+    "workers": 2,
+    "workdir": "/Users/dangtruongan/.capy/work/planner-eval/workspaces"
+  },
+  "prompt": {
+    "skill_path": ".agents/skills/orchestrate/SKILL.md",
+    "skill_sha256": "343ad10152f6682095b0a9c30107b4de2ef7ba98fc256a65a134c4819a53db47",
+    "profiles": {
+      "swe-workflow": "8e1d0379f4141b18c230a3e945e41928edc2af134c6adb08c35df842a0bab374",
+      "direct": "6e0fbb3a5db0e7187c2bde00a8766c743af024ac9ad391bd9390efa7fcd54e2e"
+    },
+    "runner_sha256": "a824bc9c650fe11377192a4d3d3e82eeafea4f9564f52fb8a9e87386bd2a6cb0"
+  },
+  "cases": [
+    {
+      "case_id": "pallets-click-3458",
+      "split": "dev",
+      "kind": "observed-one-pr",
+      "parallel_gold": false,
+      "started_at": "2026-12-29T07:29:28Z",
+      "prompt_sha256": "0c272d6237d0040f91a2fae7f041aa7762d9298bb979b952a92a4e7d0d2bdaca",
+      "status": "ok",
+      "workspace": "/Users/dangtruongan/.capy/work/planner-eval/workspaces/pallets-click-3458",
+      "model_reported": "gpt-6.1-sol",
+      "session_id": "01a2c0b4-445c-7482-8cd8-e60150f81a0b",
+      "cli_version": "v0.171.0",
+      "duration_s": 45.81,
+      "exit_code": 0,
+      "raw_output": "eval/outer/results/20261229T072928Z-dev-codex-gpt-6.1-sol/raw/pallets-click-3458.md",
+      "draft": "eval/outer/results/20261229T072928Z-dev-codex-gpt-6.1-sol/drafts/pallets-click-3458.json",
+      "scores": {
+        "caseId": "pallets-click-3458",
+        "kind": "observed-one-pr",
+        "parallelGold": false,
+        "goldSplit": false,
+        "validatorPass": true,
+        "validationErrors": [],
+        "baseShaMatches": true,
+        "taskCount": 1,
+        "waves": [
+          [
+            "restore-conversion-source"
+          ]
+        ],
+        "parallelism": 1,
+        "predictedSplit": false,
+        "splitMatch": true,
+        "overSplit": false,
+        "overSplitParallel": false,
+        "underSplit": null,
+        "parallelLeaseOverlapPairs": 0,
+        "parallelLeaseOverlap": [],
+        "fileSetF1": 0.8,
+        "meanMatchedF1": 0.8,
+        "matchedPrGroups": 1,
+        "matchedPrGroupsAtLeastHalf": 1,
+        "matchesRealPrGroups": false,
+        "assignment": [
+          {
+            "taskId": "restore-conversion-source",
+            "prNumber": 3484,
+            "f1": 0.8,
+            "sharedFiles": [
+              "CHANGES.rst",
+              "src/click/core.py",
+              "tests/test_defaults.py",
+              "tests/test_options.py"
+            ]
+          }
+        ],
+        "perPrBestF1": [
+          {
+            "prNumber": 3484,
+            "taskId": "restore-conversion-source",
+            "f1": 0.8
+          }
+        ],
+        "taskFileSets": [
+          {
+            "taskId": "restore-conversion-source",
+            "owns": [
+              "src/click/core.py",
+              "tests/test_context.py",
+              "tests/test_options.py",
+              "tests/test_defaults.py",
+              "CHANGES.rst"
+            ],
+            "coveredFiles": [
+              "CHANGES.rst",
+              "src/click/core.py",
+              "tests/test_defaults.py",
+              "tests/test_options.py"
+            ],
+            "extraFiles": [
+              "tests/test_context.py"
+            ]
+          }
+        ]
+      },
+      "finished_at": "2026-12-29T07:30:14Z"
+    },
+    {
+      "case_id": "pallets-click-3822",
+      "split": "dev",
+      "kind": "observed-one-pr",
+      "parallel_gold": false,
+      "started_at": "2026-12-29T07:29:28Z",
+      "prompt_sha256": "abefbfe9b4755037b99db4d3cec8c2acf7517594aca4dc1020b466978bebb50a",
+      "status": "ok",
+      "workspace": "/Users/dangtruongan/.capy/work/planner-eval/workspaces/pallets-click-3822",
+      "model_reported": "gpt-6.1-sol",
+      "session_id": "01a2c0b4-4617-7d62-a852-a8ec468aee5f",
+      "cli_version": "v0.171.0",
+      "duration_s": 45.2,
+      "exit_code": 0,
+      "raw_output": "eval/outer/results/20261229T072928Z-dev-codex-gpt-6.1-sol/raw/pallets-click-3822.md",
+      "draft": "eval/outer/results/20261229T072928Z-dev-codex-gpt-6.1-sol/drafts/pallets-click-3822.json",
+      "scores": {
+        "caseId": "pallets-click-3822",
+        "kind": "observed-one-pr",
+        "parallelGold": false,
+        "goldSplit": false,
+        "validatorPass": true,
+        "validationErrors": [],
+        "baseShaMatches": true,
+        "taskCount": 1,
+        "waves": [
+          [
+            "task-1"
+          ]
+        ],
+        "parallelism": 1,
+        "predictedSplit": false,
+        "splitMatch": true,
+        "overSplit": false,
+        "overSplitParallel": false,
+        "underSplit": null,
+        "parallelLeaseOverlapPairs": 0,
+        "parallelLeaseOverlap": [],
+        "fileSetF1": 0.8888888888888888,
+        "meanMatchedF1": 0.8888888888888888,
+        "matchedPrGroups": 1,
+        "matchedPrGroupsAtLeastHalf": 1,
+        "matchesRealPrGroups": false,
+        "assignment": [
+          {
+            "taskId": "task-1",
+            "prNumber": 3858,
+            "f1": 0.8888888888888888,
+            "sharedFiles": [
+              "CHANGES.md",
+              "src/click/types.py",
+              "tests/test_types/test_Path.py",
+              "tests/typing/typing_path.py"
+            ]
+          }
+        ],
+        "perPrBestF1": [
+          {
+            "prNumber": 3858,
+            "taskId": "task-1",
+            "f1": 0.8888888888888888
+          }
+        ],
+        "taskFileSets": [
+          {
+            "taskId": "task-1",
+            "owns": [
+              "src/click/types.py",
+              "tests/typing/typing_prompt.py",
+              "tests/typing/typing_path.py",
+              "tests/test_types/test_Path.py",
+              "CHANGES.md"
+            ],
+            "coveredFiles": [
+              "CHANGES.md",
+              "src/click/types.py",
+              "tests/test_types/test_Path.py",
+              "tests/typing/typing_path.py"
+            ],
+            "extraFiles": [
+              "tests/typing/typing_prompt.py"
+            ]
+          }
+        ]
+      },
+      "finished_at": "2026-12-29T07:30:14Z"
+    },
+    {
+      "case_id": "pallets-click-2899",
+      "split": "dev",
+      "kind": "split-proven",
+      "parallel_gold": false,
+      "started_at": "2026-12-29T07:30:14Z",
+      "prompt_sha256": "d38f4ad9917eb034119b84d5511417f8c1f86824c57c3017d13679a2dcfd02d0",
+      "status": "ok",
+      "workspace": "/Users/dangtruongan/.capy/work/planner-eval/workspaces/pallets-click-2899",
+      "model_reported": "gpt-6.1-sol",
+      "session_id": "01a2c0b4-fb0f-76c3-a49d-1dc743f1206c",
+      "cli_version": "v0.171.0",
+      "duration_s": 49.98,
+      "exit_code": 0,
+      "raw_output": "eval/outer/results/20261229T072928Z-dev-codex-gpt-6.1-sol/raw/pallets-click-2899.md",
+      "draft": "eval/outer/results/20261229T072928Z-dev-codex-gpt-6.1-sol/drafts/pallets-click-2899.json",
+      "scores": {
+        "caseId": "pallets-click-2899",
+        "kind": "split-proven",
+        "parallelGold": false,
+        "goldSplit": true,
+        "validatorPass": true,
+        "validationErrors": [],
+        "baseShaMatches": true,
+        "taskCount": 1,
+        "waves": [
+          [
+            "task-1"
+          ]
+        ],
+        "parallelism": 1,
+        "predictedSplit": false,
+        "splitMatch": false,
+        "overSplit": null,
+        "overSplitParallel": null,
+        "underSplit": true,
+        "parallelLeaseOverlapPairs": 0,
+        "parallelLeaseOverlap": [],
+        "fileSetF1": 0.25,
+        "meanMatchedF1": 0.5,
+        "matchedPrGroups": 1,
+        "matchedPrGroupsAtLeastHalf": 1,
+        "matchesRealPrGroups": false,
+        "assignment": [
+          {
+            "taskId": "task-1",
+            "prNumber": 3499,
+            "f1": 0.5,
+            "sharedFiles": [
+              "pyproject.toml",
+              "tests/test_utils.py"
+            ]
+          }
+        ],
+        "perPrBestF1": [
+          {
+            "prNumber": 3470,
+            "taskId": "task-1",
+            "f1": 0.3333333333333333
+          },
+          {
+            "prNumber": 3499,
+            "taskId": "task-1",
+            "f1": 0.5
+          }
+        ],
+        "taskFileSets": [
+          {
+            "taskId": "task-1",
+            "owns": [
+              "tests/test_utils.py",
+              "tests/test_termui.py",
+              "src/click/_termui_impl.py",
+              "pyproject.toml"
+            ],
+            "coveredFiles": [
+              "pyproject.toml",
+              "tests/test_utils.py"
+            ],
+            "extraFiles": [
+              "src/click/_termui_impl.py",
+              "tests/test_termui.py"
+            ]
+          }
+        ]
+      },
+      "finished_at": "2026-12-29T07:31:05Z"
+    },
+    {
+      "case_id": "pallets-click-3043",
+      "split": "dev",
+      "kind": "split-proven",
+      "parallel_gold": false,
+      "started_at": "2026-12-29T07:30:14Z",
+      "prompt_sha256": "8f21d68eaf5ef78388116afd5da591334d0217a974960a624b932e4b6d60c281",
+      "status": "ok",
+      "workspace": "/Users/dangtruongan/.capy/work/planner-eval/workspaces/pallets-click-3043",
+      "model_reported": "gpt-6.1-sol",
+      "session_id": "01a2c0b4-fbd1-7680-97f1-b34342892723",
+      "cli_version": "v0.171.0",
+      "duration_s": 42.48,
+      "exit_code": 0,
+      "raw_output": "eval/outer/results/20261229T072928Z-dev-codex-gpt-6.1-sol/raw/pallets-click-3043.md",
+      "draft": "eval/outer/results/20261229T072928Z-dev-codex-gpt-6.1-sol/drafts/pallets-click-3043.json",
+      "scores": {
+        "caseId": "pallets-click-3043",
+        "kind": "split-proven",
+        "parallelGold": false,
+        "goldSplit": true,
+        "validatorPass": true,
+        "validationErrors": [],
+        "baseShaMatches": true,
+        "taskCount": 1,
+        "waves": [
+          [
+            "fix-fish-multiline-help"
+          ]
+        ],
+        "parallelism": 1,
+        "predictedSplit": false,
+        "splitMatch": false,
+        "overSplit": null,
+        "overSplitParallel": null,
+        "underSplit": true,
+        "parallelLeaseOverlapPairs": 0,
+        "parallelLeaseOverlap": [],
+        "fileSetF1": 0.3333333333333333,
+        "meanMatchedF1": 1,
+        "matchedPrGroups": 1,
+        "matchedPrGroupsAtLeastHalf": 1,
+        "matchesRealPrGroups": false,
+        "assignment": [
+          {
+            "taskId": "fix-fish-multiline-help",
+            "prNumber": 3508,
+            "f1": 1,
+            "sharedFiles": [
+              "CHANGES.rst",
+              "src/click/shell_completion.py",
+              "tests/test_shell_completion.py"
+            ]
+          }
+        ],
+        "perPrBestF1": [
+          {
+            "prNumber": 3126,
+            "taskId": "fix-fish-multiline-help",
+            "f1": 0.8571428571428571
+          },
+          {
+            "prNumber": 3504,
+            "taskId": "fix-fish-multiline-help",
+            "f1": 0.8
+          },
+          {
+            "prNumber": 3508,
+            "taskId": "fix-fish-multiline-help",
+            "f1": 1
+          }
+        ],
+        "taskFileSets": [
+          {
+            "taskId": "fix-fish-multiline-help",
+            "owns": [
+              "src/click/shell_completion.py",
+              "tests/test_shell_completion.py",
+              "CHANGES.rst"
+            ],
+            "coveredFiles": [
+              "CHANGES.rst",
+              "src/click/shell_completion.py",
+              "tests/test_shell_completion.py"
+            ],
+            "extraFiles": []
+          }
+        ]
+      },
+      "finished_at": "2026-12-29T07:30:58Z"
+    }
+  ],
+  "summary": {
+    "total": 4,
+    "scored": 4,
+    "statuses": {
+      "ok": 4
+    },
+    "validator_pass": {
+      "count": 4,
+      "total": 4
+    },
+    "split_decision_match": {
+      "count": 2,
+      "total": 4,
+      "valid_total": 4,
+      "rate": 0.5
+    },
+    "observed_one_pr": {
+      "count": 2,
+      "over_split": 0,
+      "over_split_parallel": 0
+    },
+    "split_proven": {
+      "count": 2,
+      "under_split": 2,
+      "matched_real_pr_groups": 0,
+      "parallel_gold": 0
+    },
+    "parallel_lease_overlap": {
+      "total_pairs": 0,
+      "cases_with_overlap": 0
+    },
+    "file_set_f1": {
+      "mean": 0.5681,
+      "per_case": {
+        "pallets-click-3458": 0.8,
+        "pallets-click-3822": 0.8888888888888888,
+        "pallets-click-2899": 0.25,
+        "pallets-click-3043": 0.3333333333333333
+      }
+    }
+  }
+}

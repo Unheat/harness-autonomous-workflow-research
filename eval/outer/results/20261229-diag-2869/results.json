@@ -1,0 +1,180 @@
+{
+  "schema": "outer-planner-results/v1",
+  "run_id": "20261229-diag-2869",
+  "started_at": "2026-12-29T09:51:34Z",
+  "finished_at": "2026-12-29T09:52:32Z",
+  "split": "test",
+  "bundle": {
+    "dir": "eval/outer/planner",
+    "manifest_sha256": "0480007e2c1a526e0ea73e01ecc8907809271a954a4ae03e09f534bf7515aa0a",
+    "files": [
+      {
+        "file": "cases.json",
+        "sha256": "7b7c6f87ebfb7b64bab1eb1c2cfad10689e597e25c7f73dae12dd763a226f05e"
+      },
+      {
+        "file": "labels.json",
+        "sha256": "0c36736d5c10322c5a507fef77e81f107cc51e2ac79465d94feb82951dbba4a6"
+      },
+      {
+        "file": "meta.json",
+        "sha256": "53f868590c380f188e3daf5582245d8cd7698bf620a83da42f58e8c6fe2fd92d"
+      }
+    ],
+    "meta_frozen_at": "2026-12-29"
+  },
+  "config": {
+    "backend": "codex",
+    "model": "100milionseek/deepseek-v4.1-flash-free",
+    "reasoning": "high",
+    "codex_config_overrides": [
+      "model_reasoning_effort=\"high\"",
+      "model_provider=\"deepseek\"",
+      "model_providers.deepseek.name=\"9router (100milionseek)\"",
+      "model_providers.deepseek.base_url=\"http://127.0.0.1:20128/v1\"",
+      "model_providers.deepseek.wire_api=\"responses\"",
+      "model_providers.deepseek.env_key=\"NINE_ROUTER_API_KEY\"",
+      "model_context_window=198000",
+      "model_catalog_json=\"/Users/dangtruongan/.codex/models.json\"",
+      "features.standalone_web_search=false"
+    ],
+    "sandbox": "read-only",
+    "network": "blocked by codex read-only sandbox; prompt forbids network use",
+    "timeout_seconds": 600,
+    "workers": 1,
+    "workdir": "/Users/dangtruongan/.capy/work/planner-eval/workspaces"
+  },
+  "prompt": {
+    "skill_path": ".agents/skills/orchestrate/SKILL.md",
+    "skill_sha256": "343ad10152f6682095b0a9c30107b4de2ef7ba98fc256a65a134c4819a53db47",
+    "profiles": {
+      "swe-workflow": "8e1d0379f4141b18c230a3e945e41928edc2af134c6adb08c35df842a0bab374",
+      "direct": "6e0fbb3a5db0e7187c2bde00a8766c743af024ac9ad391bd9390efa7fcd54e2e"
+    },
+    "runner_sha256": "b065898e02734db4d2eb9e6897a40c9008cbc80f279efe2e53886bb8205dc494"
+  },
+  "cases": [
+    {
+      "case_id": "pallets-click-2869",
+      "split": "test",
+      "kind": "observed-one-pr",
+      "parallel_gold": false,
+      "started_at": "2026-12-29T09:51:34Z",
+      "prompt_sha256": "6dbf2920336502d0c245db8f85dafceeafaffa318f85ce65ed7393ddddf7d37e",
+      "status": "ok",
+      "workspace": "/Users/dangtruongan/.capy/work/planner-eval/workspaces/pallets-click-2869",
+      "model_reported": "100milionseek/deepseek-v4.1-flash-free",
+      "session_id": "01a2c136-5a87-7fc3-8689-4558ec067faa",
+      "cli_version": "v0.180.0",
+      "duration_s": 58.11,
+      "exit_code": 0,
+      "raw_output": "eval/outer/results/20261229-diag-2869/raw/pallets-click-2869.md",
+      "draft": "eval/outer/results/20261229-diag-2869/drafts/pallets-click-2869.json",
+      "scores": {
+        "caseId": "pallets-click-2869",
+        "kind": "observed-one-pr",
+        "parallelGold": false,
+        "goldSplit": false,
+        "validatorPass": true,
+        "validationErrors": [],
+        "baseShaMatches": true,
+        "taskCount": 1,
+        "waves": [
+          [
+            "task-1"
+          ]
+        ],
+        "parallelism": 1,
+        "predictedSplit": false,
+        "splitMatch": true,
+        "overSplit": false,
+        "overSplitParallel": false,
+        "underSplit": null,
+        "parallelLeaseOverlapPairs": 0,
+        "parallelLeaseOverlap": [],
+        "fileSetF1": 0.8888888888888888,
+        "meanMatchedF1": 0.8888888888888888,
+        "matchedPrGroups": 1,
+        "matchedPrGroupsAtLeastHalf": 1,
+        "matchesRealPrGroups": false,
+        "assignment": [
+          {
+            "taskId": "task-1",
+            "prNumber": 3781,
+            "f1": 0.8888888888888888,
+            "sharedFiles": [
+              "src/click/_termui_impl.py",
+              "src/click/termui.py",
+              "tests/test_termui.py",
+              "tests/typing/typing_edit.py"
+            ]
+          }
+        ],
+        "perPrBestF1": [
+          {
+            "prNumber": 3781,
+            "taskId": "task-1",
+            "f1": 0.8888888888888888
+          }
+        ],
+        "taskFileSets": [
+          {
+            "taskId": "task-1",
+            "owns": [
+              "src/click/termui.py",
+              "src/click/_termui_impl.py",
+              "tests/test_termui.py",
+              "tests/typing"
+            ],
+            "coveredFiles": [
+              "src/click/_termui_impl.py",
+              "src/click/termui.py",
+              "tests/test_termui.py",
+              "tests/typing/typing_edit.py"
+            ],
+            "extraFiles": []
+          }
+        ]
+      },
+      "finished_at": "2026-12-29T09:52:32Z"
+    }
+  ],
+  "summary": {
+    "total": 1,
+    "scored": 1,
+    "statuses": {
+      "ok": 1
+    },
+    "validator_pass": {
+      "count": 1,
+      "total": 1
+    },
+    "split_decision_match": {
+      "count": 1,
+      "total": 1,
+      "valid_total": 1,
+      "rate": 1.0
+    },
+    "observed_one_pr": {
+      "count": 1,
+      "over_split": 0,
+      "over_split_parallel": 0
+    },
+    "split_proven": {
+      "count": 0,
+      "under_split": 0,
+      "matched_real_pr_groups": 0,
+      "parallel_gold": 0
+    },
+    "parallel_lease_overlap": {
+      "total_pairs": 0,
+      "cases_with_overlap": 0
+    },
+    "file_set_f1": {
+      "mean": 0.8889,
+      "per_case": {
+        "pallets-click-2869": 0.8888888888888888
+      }
+    }
+  }
+}

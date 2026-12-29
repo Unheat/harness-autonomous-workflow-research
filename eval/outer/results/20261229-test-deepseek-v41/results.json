@@ -1,0 +1,900 @@
+{
+  "schema": "outer-planner-results/v1",
+  "run_id": "20261229-test-deepseek-v41",
+  "started_at": "2026-12-29T08:24:59Z",
+  "finished_at": "2026-12-29T08:55:02Z",
+  "split": "test",
+  "bundle": {
+    "dir": "eval/outer/planner",
+    "manifest_sha256": "0480007e2c1a526e0ea73e01ecc8907809271a954a4ae03e09f534bf7515aa0a",
+    "files": [
+      {
+        "file": "cases.json",
+        "sha256": "7b7c6f87ebfb7b64bab1eb1c2cfad10689e597e25c7f73dae12dd763a226f05e"
+      },
+      {
+        "file": "labels.json",
+        "sha256": "0c36736d5c10322c5a507fef77e81f107cc51e2ac79465d94feb82951dbba4a6"
+      },
+      {
+        "file": "meta.json",
+        "sha256": "53f868590c380f188e3daf5582245d8cd7698bf620a83da42f58e8c6fe2fd92d"
+      }
+    ],
+    "meta_frozen_at": "2026-12-29"
+  },
+  "config": {
+    "backend": "codex",
+    "model": "100milionseek/deepseek-v4.1-flash-free",
+    "reasoning": "high",
+    "codex_config_overrides": [
+      "model_reasoning_effort=\"high\"",
+      "model_provider=\"deepseek\"",
+      "model_providers.deepseek.name=\"9router (100milionseek)\"",
+      "model_providers.deepseek.base_url=\"http://127.0.0.1:20128/v1\"",
+      "model_providers.deepseek.wire_api=\"responses\"",
+      "model_providers.deepseek.env_key=\"NINE_ROUTER_API_KEY\"",
+      "model_context_window=198000",
+      "model_catalog_json=\"/Users/dangtruongan/.codex/models.json\"",
+      "features.standalone_web_search=false"
+    ],
+    "sandbox": "read-only",
+    "network": "blocked by codex read-only sandbox; prompt forbids network use",
+    "timeout_seconds": 1200,
+    "workers": 2,
+    "workdir": "/Users/dangtruongan/.capy/work/planner-eval/workspaces"
+  },
+  "prompt": {
+    "skill_path": ".agents/skills/orchestrate/SKILL.md",
+    "skill_sha256": "343ad10152f6682095b0a9c30107b4de2ef7ba98fc256a65a134c4819a53db47",
+    "profiles": {
+      "swe-workflow": "8e1d0379f4141b18c230a3e945e41928edc2af134c6adb08c35df842a0bab374",
+      "direct": "6e0fbb3a5db0e7187c2bde00a8766c743af024ac9ad391bd9390efa7fcd54e2e"
+    },
+    "runner_sha256": "fbfc4055237f9e65bc3dd204507972765492dcfe7d5ea0d9c61fe8854386e668"
+  },
+  "cases": [
+    {
+      "case_id": "pallets-click-2745",
+      "split": "test",
+      "kind": "observed-one-pr",
+      "parallel_gold": false,
+      "started_at": "2026-12-29T08:24:59Z",
+      "prompt_sha256": "62847aa70ca85949b175f8d17f923d1bcb30325005e5f48dd822569d1cac7101",
+      "status": "ok",
+      "workspace": "/Users/dangtruongan/.capy/work/planner-eval/workspaces/pallets-click-2745",
+      "model_reported": "100milionseek/deepseek-v4.1-flash-free",
+      "session_id": "01a2c0e7-1bc5-7170-924e-ced25d8a921d",
+      "cli_version": "v0.180.0",
+      "duration_s": 458.34,
+      "exit_code": 0,
+      "raw_output": "eval/outer/results/20261229-test-deepseek-v41/raw/pallets-click-2745.md",
+      "draft": "eval/outer/results/20261229-test-deepseek-v41/drafts/pallets-click-2745.json",
+      "scores": {
+        "caseId": "pallets-click-2745",
+        "kind": "observed-one-pr",
+        "parallelGold": false,
+        "goldSplit": false,
+        "validatorPass": true,
+        "validationErrors": [],
+        "baseShaMatches": true,
+        "taskCount": 1,
+        "waves": [
+          [
+            "task-docs-default-map-processing"
+          ]
+        ],
+        "parallelism": 1,
+        "predictedSplit": false,
+        "splitMatch": true,
+        "overSplit": false,
+        "overSplitParallel": false,
+        "underSplit": null,
+        "parallelLeaseOverlapPairs": 0,
+        "parallelLeaseOverlap": [],
+        "fileSetF1": 0.3333333333333333,
+        "meanMatchedF1": 0.3333333333333333,
+        "matchedPrGroups": 1,
+        "matchedPrGroupsAtLeastHalf": 0,
+        "matchesRealPrGroups": false,
+        "assignment": [
+          {
+            "taskId": "task-docs-default-map-processing",
+            "prNumber": 3364,
+            "f1": 0.3333333333333333,
+            "sharedFiles": [
+              "docs/commands.md"
+            ]
+          }
+        ],
+        "perPrBestF1": [
+          {
+            "prNumber": 3364,
+            "taskId": "task-docs-default-map-processing",
+            "f1": 0.3333333333333333
+          }
+        ],
+        "taskFileSets": [
+          {
+            "taskId": "task-docs-default-map-processing",
+            "owns": [
+              "docs/commands.md"
+            ],
+            "coveredFiles": [
+              "docs/commands.md"
+            ],
+            "extraFiles": []
+          }
+        ]
+      },
+      "finished_at": "2026-12-29T08:32:39Z"
+    },
+    {
+      "case_id": "pallets-click-2819",
+      "split": "test",
+      "kind": "observed-one-pr",
+      "parallel_gold": false,
+      "started_at": "2026-12-29T08:24:59Z",
+      "prompt_sha256": "b58e698a1646b3898d08632274564bcb108a602edef47b81005b83f21003163c",
+      "status": "ok",
+      "workspace": "/Users/dangtruongan/.capy/work/planner-eval/workspaces/pallets-click-2819",
+      "model_reported": "100milionseek/deepseek-v4.1-flash-free",
+      "session_id": "01a2c0e7-1baa-7e52-a2fa-87c62dac6d03",
+      "cli_version": "v0.180.0",
+      "duration_s": 339.29,
+      "exit_code": 0,
+      "raw_output": "eval/outer/results/20261229-test-deepseek-v41/raw/pallets-click-2819.md",
+      "draft": "eval/outer/results/20261229-test-deepseek-v41/drafts/pallets-click-2819.json",
+      "scores": {
+        "caseId": "pallets-click-2819",
+        "kind": "observed-one-pr",
+        "parallelGold": false,
+        "goldSplit": false,
+        "validatorPass": true,
+        "validationErrors": [],
+        "baseShaMatches": true,
+        "taskCount": 1,
+        "waves": [
+          [
+            "task-1"
+          ]
+        ],
+        "parallelism": 1,
+        "predictedSplit": false,
+        "splitMatch": true,
+        "overSplit": false,
+        "overSplitParallel": false,
+        "underSplit": null,
+        "parallelLeaseOverlapPairs": 0,
+        "parallelLeaseOverlap": [],
+        "fileSetF1": 1,
+        "meanMatchedF1": 1,
+        "matchedPrGroups": 1,
+        "matchedPrGroupsAtLeastHalf": 1,
+        "matchesRealPrGroups": false,
+        "assignment": [
+          {
+            "taskId": "task-1",
+            "prNumber": 3678,
+            "f1": 1,
+            "sharedFiles": [
+              "CHANGES.md",
+              "docs/documentation.md",
+              "src/click/core.py",
+              "tests/test_basic.py",
+              "tests/test_info_dict.py",
+              "tests/test_options.py"
+            ]
+          }
+        ],
+        "perPrBestF1": [
+          {
+            "prNumber": 3678,
+            "taskId": "task-1",
+            "f1": 1
+          }
+        ],
+        "taskFileSets": [
+          {
+            "taskId": "task-1",
+            "owns": [
+              "src/click/",
+              "tests/",
+              "docs/documentation.md",
+              "CHANGES.md"
+            ],
+            "coveredFiles": [
+              "CHANGES.md",
+              "docs/documentation.md",
+              "src/click/core.py",
+              "tests/test_basic.py",
+              "tests/test_info_dict.py",
+              "tests/test_options.py"
+            ],
+            "extraFiles": []
+          }
+        ]
+      },
+      "finished_at": "2026-12-29T08:30:40Z"
+    },
+    {
+      "case_id": "pallets-click-2869",
+      "split": "test",
+      "kind": "observed-one-pr",
+      "parallel_gold": false,
+      "started_at": "2026-12-29T08:30:40Z",
+      "prompt_sha256": "ebce914eb6f3adddb63c02afeee33c1d48396f582459e2e6211736b10b8831e8",
+      "status": "ok",
+      "workspace": "/Users/dangtruongan/.capy/work/planner-eval/workspaces/pallets-click-2869",
+      "model_reported": "100milionseek/deepseek-v4.1-flash-free",
+      "session_id": "01a2c0ec-4dc5-7003-aeac-e914facd3816",
+      "cli_version": "v0.180.0",
+      "duration_s": 149.65,
+      "exit_code": 0,
+      "raw_output": "eval/outer/results/20261229-test-deepseek-v41/raw/pallets-click-2869.md",
+      "draft": "eval/outer/results/20261229-test-deepseek-v41/drafts/pallets-click-2869.json",
+      "scores": {
+        "caseId": "pallets-click-2869",
+        "kind": "observed-one-pr",
+        "parallelGold": false,
+        "goldSplit": false,
+        "validatorPass": true,
+        "validationErrors": [],
+        "baseShaMatches": true,
+        "taskCount": 1,
+        "waves": [
+          [
+            "task-1"
+          ]
+        ],
+        "parallelism": 1,
+        "predictedSplit": false,
+        "splitMatch": true,
+        "overSplit": false,
+        "overSplitParallel": false,
+        "underSplit": null,
+        "parallelLeaseOverlapPairs": 0,
+        "parallelLeaseOverlap": [],
+        "fileSetF1": 0.9090909090909091,
+        "meanMatchedF1": 0.9090909090909091,
+        "matchedPrGroups": 1,
+        "matchedPrGroupsAtLeastHalf": 1,
+        "matchesRealPrGroups": false,
+        "assignment": [
+          {
+            "taskId": "task-1",
+            "prNumber": 3781,
+            "f1": 0.9090909090909091,
+            "sharedFiles": [
+              "CHANGES.md",
+              "src/click/_termui_impl.py",
+              "src/click/termui.py",
+              "tests/test_termui.py",
+              "tests/typing/typing_edit.py"
+            ]
+          }
+        ],
+        "perPrBestF1": [
+          {
+            "prNumber": 3781,
+            "taskId": "task-1",
+            "f1": 0.9090909090909091
+          }
+        ],
+        "taskFileSets": [
+          {
+            "taskId": "task-1",
+            "owns": [
+              "src/click/termui.py",
+              "src/click/_termui_impl.py",
+              "tests/test_termui.py",
+              "tests/typing/typing_edit.py",
+              "docs/utils.md",
+              "CHANGES.md"
+            ],
+            "coveredFiles": [
+              "CHANGES.md",
+              "src/click/_termui_impl.py",
+              "src/click/termui.py",
+              "tests/test_termui.py",
+              "tests/typing/typing_edit.py"
+            ],
+            "extraFiles": [
+              "docs/utils.md"
+            ]
+          }
+        ]
+      },
+      "finished_at": "2026-12-29T08:33:10Z"
+    },
+    {
+      "case_id": "pallets-click-3571",
+      "split": "test",
+      "kind": "observed-one-pr",
+      "parallel_gold": false,
+      "started_at": "2026-12-29T08:32:39Z",
+      "prompt_sha256": "a5254a89d7dafeba3b5898812955da8c97914a66cfef13786457fc90be189539",
+      "status": "parse_error",
+      "workspace": "/Users/dangtruongan/.capy/work/planner-eval/workspaces/pallets-click-3571",
+      "model_reported": "100milionseek/deepseek-v4.1-flash-free",
+      "session_id": "01a2c0ee-1fd8-7132-a3ae-8e91abae5853",
+      "cli_version": "v0.180.0",
+      "duration_s": 20.11,
+      "exit_code": 0,
+      "raw_output": "eval/outer/results/20261229-test-deepseek-v41/raw/pallets-click-3571.md",
+      "error": "no JSON object with goalContract and taskGraph found in model output",
+      "draft": "eval/outer/results/20261229-test-deepseek-v41/drafts/pallets-click-3571.json",
+      "scores": {
+        "caseId": "pallets-click-3571",
+        "kind": "observed-one-pr",
+        "parallelGold": false,
+        "goldSplit": false,
+        "validatorPass": false,
+        "validationErrors": [
+          "EMPTY_VALUE: [EMPTY_VALUE] plan.goalContract is required"
+        ],
+        "baseShaMatches": null,
+        "taskCount": null,
+        "waves": null,
+        "parallelism": null,
+        "predictedSplit": null,
+        "splitMatch": false,
+        "overSplit": null,
+        "overSplitParallel": null,
+        "underSplit": null,
+        "parallelLeaseOverlapPairs": null,
+        "parallelLeaseOverlap": [],
+        "fileSetF1": null,
+        "meanMatchedF1": null,
+        "matchedPrGroups": null,
+        "matchedPrGroupsAtLeastHalf": null,
+        "matchesRealPrGroups": null,
+        "assignment": [],
+        "perPrBestF1": [],
+        "taskFileSets": []
+      },
+      "finished_at": "2026-12-29T08:33:00Z"
+    },
+    {
+      "case_id": "pallets-click-3572",
+      "split": "test",
+      "kind": "observed-one-pr",
+      "parallel_gold": false,
+      "started_at": "2026-12-29T08:33:00Z",
+      "prompt_sha256": "d110eba6ece6b6eba3e44abb593829c27a74ed1b1baae7e9e727a79dca22b502",
+      "status": "ok",
+      "workspace": "/Users/dangtruongan/.capy/work/planner-eval/workspaces/pallets-click-3572",
+      "model_reported": "100milionseek/deepseek-v4.1-flash-free",
+      "session_id": "01a2c0ee-72fe-75a3-9dc4-94b846f4ce57",
+      "cli_version": "v0.180.0",
+      "duration_s": 225.86,
+      "exit_code": 0,
+      "raw_output": "eval/outer/results/20261229-test-deepseek-v41/raw/pallets-click-3572.md",
+      "draft": "eval/outer/results/20261229-test-deepseek-v41/drafts/pallets-click-3572.json",
+      "scores": {
+        "caseId": "pallets-click-3572",
+        "kind": "observed-one-pr",
+        "parallelGold": false,
+        "goldSplit": false,
+        "validatorPass": true,
+        "validationErrors": [],
+        "baseShaMatches": true,
+        "taskCount": 1,
+        "waves": [
+          [
+            "task-1"
+          ]
+        ],
+        "parallelism": 1,
+        "predictedSplit": false,
+        "splitMatch": true,
+        "overSplit": false,
+        "overSplitParallel": false,
+        "underSplit": null,
+        "parallelLeaseOverlapPairs": 0,
+        "parallelLeaseOverlap": [],
+        "fileSetF1": 0.75,
+        "meanMatchedF1": 0.75,
+        "matchedPrGroups": 1,
+        "matchedPrGroupsAtLeastHalf": 1,
+        "matchesRealPrGroups": false,
+        "assignment": [
+          {
+            "taskId": "task-1",
+            "prNumber": 3653,
+            "f1": 0.75,
+            "sharedFiles": [
+              "CHANGES.md",
+              "src/click/termui.py",
+              "tests/test_termui.py"
+            ]
+          }
+        ],
+        "perPrBestF1": [
+          {
+            "prNumber": 3653,
+            "taskId": "task-1",
+            "f1": 0.75
+          }
+        ],
+        "taskFileSets": [
+          {
+            "taskId": "task-1",
+            "owns": [
+              "src/click/testing.py",
+              "src/click/termui.py",
+              "tests/test_testing.py",
+              "tests/test_termui.py",
+              "CHANGES.md"
+            ],
+            "coveredFiles": [
+              "CHANGES.md",
+              "src/click/termui.py",
+              "tests/test_termui.py"
+            ],
+            "extraFiles": [
+              "src/click/testing.py",
+              "tests/test_testing.py"
+            ]
+          }
+        ]
+      },
+      "finished_at": "2026-12-29T08:36:47Z"
+    },
+    {
+      "case_id": "pallets-click-2205",
+      "split": "test",
+      "kind": "split-proven",
+      "parallel_gold": false,
+      "started_at": "2026-12-29T08:33:10Z",
+      "prompt_sha256": "c1638a1d2756b6ad8b57e2db5ff5fdcc64e94ba10c7f3d8154bea92676e99dcc",
+      "status": "ok",
+      "workspace": "/Users/dangtruongan/.capy/work/planner-eval/workspaces/pallets-click-2205",
+      "model_reported": "100milionseek/deepseek-v4.1-flash-free",
+      "session_id": "01a2c0ee-995d-79e3-8761-e3eb40e87d9b",
+      "cli_version": "v0.180.0",
+      "duration_s": 105.26,
+      "exit_code": 0,
+      "raw_output": "eval/outer/results/20261229-test-deepseek-v41/raw/pallets-click-2205.md",
+      "draft": "eval/outer/results/20261229-test-deepseek-v41/drafts/pallets-click-2205.json",
+      "scores": {
+        "caseId": "pallets-click-2205",
+        "kind": "split-proven",
+        "parallelGold": false,
+        "goldSplit": true,
+        "validatorPass": true,
+        "validationErrors": [],
+        "baseShaMatches": true,
+        "taskCount": 1,
+        "waves": [
+          [
+            "task-1"
+          ]
+        ],
+        "parallelism": 1,
+        "predictedSplit": false,
+        "splitMatch": false,
+        "overSplit": null,
+        "overSplitParallel": null,
+        "underSplit": true,
+        "parallelLeaseOverlapPairs": 0,
+        "parallelLeaseOverlap": [],
+        "fileSetF1": 0.425531914893617,
+        "meanMatchedF1": 0.851063829787234,
+        "matchedPrGroups": 1,
+        "matchedPrGroupsAtLeastHalf": 1,
+        "matchesRealPrGroups": false,
+        "assignment": [
+          {
+            "taskId": "task-1",
+            "prNumber": 3924,
+            "f1": 0.851063829787234,
+            "sharedFiles": [
+              "CHANGES.md",
+              "docs/api.md",
+              "docs/shell-completion.md",
+              "docs/upgrade-guides.md",
+              "src/click/__init__.py",
+              "src/click/_utils.py",
+              "src/click/core.py",
+              "src/click/parser.py",
+              "src/click/shell_completion.py",
+              "tests/test_arguments.py",
+              "tests/test_basic.py",
+              "tests/test_commands.py",
+              "tests/test_custom_classes.py",
+              "tests/test_deprecations.py",
+              "tests/test_imports.py",
+              "tests/test_normalization.py",
+              "tests/test_options.py",
+              "tests/test_parser.py",
+              "tests/test_shell_completion.py",
+              "tests/test_termui.py"
+            ]
+          }
+        ],
+        "perPrBestF1": [
+          {
+            "prNumber": 3924,
+            "taskId": "task-1",
+            "f1": 0.851063829787234
+          },
+          {
+            "prNumber": 3940,
+            "taskId": "task-1",
+            "f1": 0.48484848484848486
+          }
+        ],
+        "taskFileSets": [
+          {
+            "taskId": "task-1",
+            "owns": [
+              "src/click/parser.py",
+              "src/click/core.py",
+              "src/click/exceptions.py",
+              "src/click/_utils.py",
+              "src/click/shell_completion.py",
+              "src/click/__init__.py",
+              "tests/",
+              "docs/",
+              "CHANGES.md"
+            ],
+            "coveredFiles": [
+              "CHANGES.md",
+              "docs/api.md",
+              "docs/arguments.md",
+              "docs/options.md",
+              "docs/shell-completion.md",
+              "docs/upgrade-guides.md",
+              "src/click/__init__.py",
+              "src/click/_utils.py",
+              "src/click/core.py",
+              "src/click/parser.py",
+              "src/click/shell_completion.py",
+              "tests/test_arguments.py",
+              "tests/test_basic.py",
+              "tests/test_commands.py",
+              "tests/test_custom_classes.py",
+              "tests/test_deprecations.py",
+              "tests/test_imports.py",
+              "tests/test_normalization.py",
+              "tests/test_options.py",
+              "tests/test_parser.py",
+              "tests/test_shell_completion.py",
+              "tests/test_termui.py"
+            ],
+            "extraFiles": [
+              "src/click/exceptions.py"
+            ]
+          }
+        ]
+      },
+      "finished_at": "2026-12-29T08:34:57Z"
+    },
+    {
+      "case_id": "pallets-click-2757",
+      "split": "test",
+      "kind": "split-proven",
+      "parallel_gold": true,
+      "started_at": "2026-12-29T08:34:57Z",
+      "prompt_sha256": "42dc98b9df2abe0ff1ea14e1a01fe5749e074b6cb5f6bce6604b4382c891372a",
+      "status": "ok",
+      "workspace": "/Users/dangtruongan/.capy/work/planner-eval/workspaces/pallets-click-2757",
+      "model_reported": "100milionseek/deepseek-v4.1-flash-free",
+      "session_id": "01a2c0f0-38aa-7c11-9809-30ae33f0e71b",
+      "cli_version": "v0.180.0",
+      "duration_s": 125.35,
+      "exit_code": 0,
+      "raw_output": "eval/outer/results/20261229-test-deepseek-v41/raw/pallets-click-2757.md",
+      "draft": "eval/outer/results/20261229-test-deepseek-v41/drafts/pallets-click-2757.json",
+      "scores": {
+        "caseId": "pallets-click-2757",
+        "kind": "split-proven",
+        "parallelGold": true,
+        "goldSplit": true,
+        "validatorPass": true,
+        "validationErrors": [],
+        "baseShaMatches": true,
+        "taskCount": 1,
+        "waves": [
+          [
+            "task-1"
+          ]
+        ],
+        "parallelism": 1,
+        "predictedSplit": false,
+        "splitMatch": false,
+        "overSplit": null,
+        "overSplitParallel": null,
+        "underSplit": true,
+        "parallelLeaseOverlapPairs": 0,
+        "parallelLeaseOverlap": [],
+        "fileSetF1": 0.25,
+        "meanMatchedF1": 0.5,
+        "matchedPrGroups": 1,
+        "matchedPrGroupsAtLeastHalf": 1,
+        "matchesRealPrGroups": false,
+        "assignment": [
+          {
+            "taskId": "task-1",
+            "prNumber": 3315,
+            "f1": 0.5,
+            "sharedFiles": [
+              "docs/index.rst"
+            ]
+          }
+        ],
+        "perPrBestF1": [
+          {
+            "prNumber": 3315,
+            "taskId": "task-1",
+            "f1": 0.5
+          },
+          {
+            "prNumber": 3897,
+            "taskId": "task-1",
+            "f1": 0
+          }
+        ],
+        "taskFileSets": [
+          {
+            "taskId": "task-1",
+            "owns": [
+              "docs/standalone.md",
+              "docs/index.rst"
+            ],
+            "coveredFiles": [
+              "docs/index.rst"
+            ],
+            "extraFiles": [
+              "docs/standalone.md"
+            ]
+          }
+        ]
+      },
+      "finished_at": "2026-12-29T08:37:03Z"
+    },
+    {
+      "case_id": "pallets-click-3156",
+      "split": "test",
+      "kind": "split-proven",
+      "parallel_gold": false,
+      "started_at": "2026-12-29T08:36:47Z",
+      "prompt_sha256": "1063fab63fa4fa96b916718116d56ec5195d676f60c80d55b965aad62f75c5a7",
+      "status": "parse_error",
+      "workspace": "/Users/dangtruongan/.capy/work/planner-eval/workspaces/pallets-click-3156",
+      "model_reported": "100milionseek/deepseek-v4.1-flash-free",
+      "session_id": "01a2c0f1-e991-7fb1-8083-145ccdc4c60f",
+      "cli_version": "v0.180.0",
+      "duration_s": 1093.7,
+      "exit_code": 0,
+      "raw_output": "eval/outer/results/20261229-test-deepseek-v41/raw/pallets-click-3156.md",
+      "error": "no JSON object with goalContract and taskGraph found in model output",
+      "draft": "eval/outer/results/20261229-test-deepseek-v41/drafts/pallets-click-3156.json",
+      "scores": {
+        "caseId": "pallets-click-3156",
+        "kind": "split-proven",
+        "parallelGold": false,
+        "goldSplit": true,
+        "validatorPass": false,
+        "validationErrors": [
+          "EMPTY_VALUE: [EMPTY_VALUE] plan.goalContract is required"
+        ],
+        "baseShaMatches": null,
+        "taskCount": null,
+        "waves": null,
+        "parallelism": null,
+        "predictedSplit": null,
+        "splitMatch": false,
+        "overSplit": null,
+        "overSplitParallel": null,
+        "underSplit": null,
+        "parallelLeaseOverlapPairs": null,
+        "parallelLeaseOverlap": [],
+        "fileSetF1": null,
+        "meanMatchedF1": null,
+        "matchedPrGroups": null,
+        "matchedPrGroupsAtLeastHalf": null,
+        "matchesRealPrGroups": null,
+        "assignment": [],
+        "perPrBestF1": [],
+        "taskFileSets": []
+      },
+      "finished_at": "2026-12-29T08:55:02Z"
+    },
+    {
+      "case_id": "pallets-click-3449",
+      "split": "test",
+      "kind": "split-proven",
+      "parallel_gold": false,
+      "started_at": "2026-12-29T08:37:03Z",
+      "prompt_sha256": "b44c61b786c3fd4709b29c38e28f90fad2ca303fb146a3e33b68ce1b0af91fb9",
+      "status": "ok",
+      "workspace": "/Users/dangtruongan/.capy/work/planner-eval/workspaces/pallets-click-3449",
+      "model_reported": "100milionseek/deepseek-v4.1-flash-free",
+      "session_id": "01a2c0f2-26b1-7bd0-b99e-569ac3968353",
+      "cli_version": "v0.180.0",
+      "duration_s": 190.03,
+      "exit_code": 0,
+      "raw_output": "eval/outer/results/20261229-test-deepseek-v41/raw/pallets-click-3449.md",
+      "draft": "eval/outer/results/20261229-test-deepseek-v41/drafts/pallets-click-3449.json",
+      "scores": {
+        "caseId": "pallets-click-3449",
+        "kind": "split-proven",
+        "parallelGold": false,
+        "goldSplit": true,
+        "validatorPass": true,
+        "validationErrors": [],
+        "baseShaMatches": true,
+        "taskCount": 1,
+        "waves": [
+          [
+            "task-1"
+          ]
+        ],
+        "parallelism": 1,
+        "predictedSplit": false,
+        "splitMatch": false,
+        "overSplit": null,
+        "overSplitParallel": null,
+        "underSplit": true,
+        "parallelLeaseOverlapPairs": 0,
+        "parallelLeaseOverlap": [],
+        "fileSetF1": 0.3333333333333333,
+        "meanMatchedF1": 0.6666666666666666,
+        "matchedPrGroups": 1,
+        "matchedPrGroupsAtLeastHalf": 1,
+        "matchesRealPrGroups": false,
+        "assignment": [
+          {
+            "taskId": "task-1",
+            "prNumber": 3482,
+            "f1": 0.6666666666666666,
+            "sharedFiles": [
+              "CHANGES.rst",
+              "src/click/_termui_impl.py",
+              "tests/test_termui.py"
+            ]
+          }
+        ],
+        "perPrBestF1": [
+          {
+            "prNumber": 3482,
+            "taskId": "task-1",
+            "f1": 0.6666666666666666
+          },
+          {
+            "prNumber": 3533,
+            "taskId": "task-1",
+            "f1": 0.6666666666666666
+          }
+        ],
+        "taskFileSets": [
+          {
+            "taskId": "task-1",
+            "owns": [
+              "src/click/_termui_impl.py",
+              "src/click/termui.py",
+              "tests/test_termui.py",
+              "tests/test_stream_lifecycle.py",
+              "CHANGES.rst"
+            ],
+            "coveredFiles": [
+              "CHANGES.rst",
+              "src/click/_termui_impl.py",
+              "tests/test_termui.py"
+            ],
+            "extraFiles": [
+              "src/click/termui.py",
+              "tests/test_stream_lifecycle.py"
+            ]
+          }
+        ]
+      },
+      "finished_at": "2026-12-29T08:40:14Z"
+    },
+    {
+      "case_id": "pallets-click-3731",
+      "split": "test",
+      "kind": "split-proven",
+      "parallel_gold": false,
+      "started_at": "2026-12-29T08:40:14Z",
+      "prompt_sha256": "ff97ba5306dc152d0e3298aecc6f94bdd8ffa7fdc850c0c7c639f10aaaab1d89",
+      "status": "parse_error",
+      "workspace": "/Users/dangtruongan/.capy/work/planner-eval/workspaces/pallets-click-3731",
+      "model_reported": "100milionseek/deepseek-v4.1-flash-free",
+      "session_id": "01a2c0f5-10b0-76a2-8ba8-7b5d2d962d95",
+      "cli_version": "v0.180.0",
+      "duration_s": 23.83,
+      "exit_code": 0,
+      "raw_output": "eval/outer/results/20261229-test-deepseek-v41/raw/pallets-click-3731.md",
+      "error": "no JSON object with goalContract and taskGraph found in model output",
+      "draft": "eval/outer/results/20261229-test-deepseek-v41/drafts/pallets-click-3731.json",
+      "scores": {
+        "caseId": "pallets-click-3731",
+        "kind": "split-proven",
+        "parallelGold": false,
+        "goldSplit": true,
+        "validatorPass": false,
+        "validationErrors": [
+          "EMPTY_VALUE: [EMPTY_VALUE] plan.goalContract is required"
+        ],
+        "baseShaMatches": null,
+        "taskCount": null,
+        "waves": null,
+        "parallelism": null,
+        "predictedSplit": null,
+        "splitMatch": false,
+        "overSplit": null,
+        "overSplitParallel": null,
+        "underSplit": null,
+        "parallelLeaseOverlapPairs": null,
+        "parallelLeaseOverlap": [],
+        "fileSetF1": null,
+        "meanMatchedF1": null,
+        "matchedPrGroups": null,
+        "matchedPrGroupsAtLeastHalf": null,
+        "matchesRealPrGroups": null,
+        "assignment": [],
+        "perPrBestF1": [],
+        "taskFileSets": []
+      },
+      "finished_at": "2026-12-29T08:40:39Z"
+    }
+  ],
+  "summary": {
+    "total": 10,
+    "scored": 7,
+    "statuses": {
+      "ok": 7,
+      "parse_error": 3
+    },
+    "validator_pass": {
+      "count": 7,
+      "total": 10
+    },
+    "split_decision_match": {
+      "count": 4,
+      "total": 10,
+      "valid_total": 7,
+      "rate": 0.4
+    },
+    "observed_one_pr": {
+      "count": 4,
+      "over_split": 0,
+      "over_split_parallel": 0
+    },
+    "split_proven": {
+      "count": 3,
+      "under_split": 3,
+      "matched_real_pr_groups": 0,
+      "parallel_gold": 1
+    },
+    "parallel_lease_overlap": {
+      "total_pairs": 0,
+      "cases_with_overlap": 0
+    },
+    "file_set_f1": {
+      "mean": 0.5716,
+      "per_case": {
+        "pallets-click-2745": 0.3333333333333333,
+        "pallets-click-2819": 1,
+        "pallets-click-2869": 0.9090909090909091,
+        "pallets-click-3571": null,
+        "pallets-click-3572": 0.75,
+        "pallets-click-2205": 0.425531914893617,
+        "pallets-click-2757": 0.25,
+        "pallets-click-3156": null,
+        "pallets-click-3449": 0.3333333333333333,
+        "pallets-click-3731": null
+      }
+    },
+    "decision_gates": {
+      "validator_pass_10_of_10": false,
+      "split_match_at_least_8_of_10": false,
+      "over_split_parallel_at_most_1_of_5": true,
+      "split_proven_matched_at_least_3_of_5": false,
+      "parallel_lease_overlap_zero": true
+    }
+  }
+}

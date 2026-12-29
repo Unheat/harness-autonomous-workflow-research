@@ -1,0 +1,1 @@
+I’ll inspect the progress bar implementation and its existing tests so the plan names the right paths and verification commands.

@@ -197,6 +197,15 @@ Each outcome task is one merged PR and its issue:
 - **Limits**: `observed-one-pr` does not prove no split was possible. The real split is one
   valid answer, not the only one. Report both as rates, not as absolute errors. No LLM judge
   in v1.
+- **v1 result (2026-12-29)**: `pallets/click` 2026 had only one split-proven issue whose PRs
+  touch disjoint files (`#2757`); the other four test split-proven issues have PRs that overlap
+  files and were kept as split-needed gold. Those cannot satisfy the validator (a task that
+  depends on another with overlapping leases is rejected) and the zero parallel lease overlap
+  gate (independent overlapping tasks count as parallel overlap) at the same time. A v2 freeze
+  needs 5 split-proven issues whose PRs touch disjoint files at their merge base (extend the
+  window or add a repo), or a separate split-needed score that serializes overlapping tasks and
+  keeps them out of the parallel-overlap gate. The v1 gate result stands as reported in
+  `eval/outer/README.md`.
 
 ### Q2: judge calibration
 
